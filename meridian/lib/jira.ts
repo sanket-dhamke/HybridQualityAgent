@@ -190,7 +190,7 @@ export async function jiraStatus(): Promise<
     }
   }
   const account = await myself(config)
-  await useSiteProject(config)
+  await resolveSiteProject(config)
   let issues: JiraIssue[] = []
   try {
     issues = await searchIssues(
@@ -223,7 +223,7 @@ export async function jiraStatus(): Promise<
   }
 }
 
-async function useSiteProject(config: JiraConfig): Promise<void> {
+async function resolveSiteProject(config: JiraConfig): Promise<void> {
   const direct = await jiraFetch(config, `/rest/api/3/project/${config.projectKey}`)
   if (direct.ok) return
   const search = await jiraFetch(config, "/rest/api/3/project/search?maxResults=50")
@@ -234,7 +234,7 @@ async function useSiteProject(config: JiraConfig): Promise<void> {
 }
 
 async function ensureProject(config: JiraConfig, leadAccountId: string): Promise<void> {
-  await useSiteProject(config)
+  await resolveSiteProject(config)
   const existing = await jiraFetch(config, `/rest/api/3/project/${config.projectKey}`)
   if (existing.ok) return
   if (existing.status !== 404) throw new JiraError(existing.status, await readError(existing))
@@ -403,7 +403,7 @@ export async function jiraCase(caseId: string): Promise<JiraCaseLive | { connect
       reason: "Jira is not connected. The case on this page is still the sample desk.",
     }
   }
-  await useSiteProject(config)
+  await resolveSiteProject(config)
   const found = await searchIssues(
     config,
     `project = ${config.projectKey} AND labels = "${caseId}" ORDER BY created DESC`,
