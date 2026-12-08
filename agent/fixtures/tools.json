@@ -121,6 +121,12 @@
       "needs": "pipeline fixture",
       "gms": false,
       "returns": "Last SHA snapshot — read only, never git-pulls"
+    },
+    {
+      "id": "meridian_jira",
+      "needs": "live Meridian GET /api/jira (optional local desk)",
+      "gms": false,
+      "returns": "Live ticket assignee, reporter, status, queue — personal Meridian lab, not affiliated with GaussIQ, dummy tenant. No Jira tokens in git. Not Splunk/Datadog."
     }
   ]
 }

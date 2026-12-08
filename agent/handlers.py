@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent import executor, rca_engine, security_engine
+from agent import executor, meridian, rca_engine, security_engine
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 RECIPES = Path(__file__).resolve().parent / "recipes"
@@ -299,7 +299,10 @@ def fallback(question: str) -> dict[str, Any]:
                 "how many assets, how many alerts, login with emuser/empass, "
                 "run API sanity, check UI sanity, current state of the application, "
                 "list the lab tools, any security issues, why GMS is exposed, "
-                "or what config to upgrade for 1M / 10M assets."
+                "or what config to upgrade for 1M / 10M assets. "
+                "Live Meridian desk (personal lab, not affiliated with GaussIQ, "
+                "dummy tenant): who is assigned to this Jira ticket, who opened it, "
+                "current Jira status, list open or closed tickets, who closed it."
             ),
             "metrics": None,
             "citations": [],
@@ -861,4 +864,32 @@ def capacity_plan(question: str) -> dict[str, Any]:
         }
     )
     return result
+
+
+def meridian_assignee(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "assignee")
+
+
+def meridian_reporter(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "reporter")
+
+
+def meridian_status(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "status")
+
+
+def meridian_tickets(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "list")
+
+
+def meridian_open_tickets(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "list_open")
+
+
+def meridian_closed_tickets(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "list_closed")
+
+
+def meridian_closed(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "closed_by")
 
