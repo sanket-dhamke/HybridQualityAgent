@@ -2,7 +2,7 @@
 
 Personal **reference copy** of a keyword-first hybrid quality agent: intent router, handlers, suite catalog, and rule RCA.
 
-This is a portfolio / interview reference snapshot. It is **not a company product** and not affiliated branding as a product SKU. There are no employer internals, no live tenants, and no personal access tokens in this tree.
+This is a portfolio / interview reference snapshot. It is **not a company product** and not affiliated branding as a product SKU. There are no employer internals and no personal access tokens in this tree. An optional local **Meridian** desk (personal GaussIQ-style lab, dummy tenant, **not affiliated with GaussIQ**) can be queried at runtime; it is not shipped here.
 
 The public GitHub Pages lab is a separate demo (console, Allure HTML, GaussIQ dummy-tenant files). Those files are not in this repository. You do not need them to run the agent.
 
@@ -13,8 +13,30 @@ The router is keyword / rule based. The first matching rule wins. Numbers always
 - handlers reading `agent/fixtures/`
 - cited knowledge-base files under `agent/kb/`
 - the suite catalog in `agent/fixtures/suites.json`
+- live Meridian ticket fields from `GET /api/jira` and `GET /api/jira/case/{id}` (no cache, never sample data as live)
 
 A language model is **optional rephrase only**. This sample ships with the model off (`agent/summarizer.py`). A model does not pick tools, invent metrics, or set RCA.
+
+## Live Meridian tickets (optional)
+
+When the personal Meridian lab is running locally, keyword / regex rules answer real-time Jira questions. **Every ticket question is a no-cache live read** of both:
+
+- `GET /api/jira` — current queue (open and closed)
+- `GET /api/jira/case/{id}` — each live case (and the ticket named in the prompt)
+
+Meridian already refreshes from Jira about every 15 seconds. If you create, update, or close a ticket in Jira and then ask the agent, the answer is whatever those two APIs return at that moment:
+
+- who is assigned / assignee
+- who opened / reporter
+- current Jira status (open vs closed)
+- list live / open / closed tickets
+- who closed / resolved
+
+Base URL is `MERIDIAN_BASE_URL`, default `http://127.0.0.1:3847`. If the desk is down, the agent says it is **not reachable** and does **not** fake sample desk data as live.
+
+**Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.**
+
+The agent never stores Jira tokens. Tokens, if any, stay on the Meridian desk. This connector does not talk to Splunk or Datadog.
 
 ## Run locally
 

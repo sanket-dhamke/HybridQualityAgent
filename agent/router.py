@@ -1,7 +1,8 @@
 """Keyword / rule intent router.
 
 This is deliberately not an LLM. The first matching rule wins. Numbers in
-answers always come from handlers (fixture JSON), the suite catalog, or cited KB files.
+answers always come from handlers (fixture JSON, or the live Meridian desk),
+the suite catalog, or cited KB files.
 """
 
 from __future__ import annotations
@@ -74,6 +75,19 @@ QUESTION_BANK = [
             "Is TLS the cause?",
         ],
     },
+    {
+        "id": "meridian",
+        "title": "Live Meridian tickets",
+        "questions": [
+            "Who is assigned to this Jira ticket?",
+            "Who opened the current Jira ticket?",
+            "What is the current Jira status?",
+            "List live tickets",
+            "List open tickets",
+            "List closed tickets",
+            "Who closed the Jira ticket?",
+        ],
+    },
 ]
 
 CHILD_QUESTIONS = {
@@ -128,6 +142,10 @@ CANNED_CHIPS = CANNED_QUESTIONS + [
     "What is the current state of the application?",
     "What configuration needs to be upgraded to ingest 10m or 1m assets?",
     "List the lab tools",
+    "Who is assigned to this Jira ticket?",
+    "List live tickets",
+    "List closed tickets",
+    "Who closed the Jira ticket?",
 ]
 
 _YES = re.compile(
@@ -138,6 +156,148 @@ _NO = re.compile(r"^\s*(n|no|nope|skip|not now|later|don't|dont)\b", re.I)
 
 # Order is the contract. Specific automation routes sit in front of generic metrics/KB.
 RULES: list[dict[str, Any]] = [
+    {
+        "route": "meridian_closed",
+        "source": "handler:meridian_closed",
+        "handler": handlers.meridian_closed,
+        "any": [
+            "who closed",
+            "who resolved",
+            "who closed this",
+            "who closed the ticket",
+            "who resolved this",
+            "who resolved the ticket",
+            "closed by",
+            "resolved by",
+        ],
+        "regex": [
+            r"who clos(?:ed|es)",
+            r"who resolv(?:ed|es)",
+            r"clos(?:ed|e) by",
+            r"resolved by",
+        ],
+    },
+    {
+        "route": "meridian_closed_tickets",
+        "source": "handler:meridian_closed_tickets",
+        "handler": handlers.meridian_closed_tickets,
+        "any": [
+            "list closed tickets",
+            "closed tickets",
+            "closed jira tickets",
+            "list closed jira",
+            "show closed tickets",
+            "list the closed tickets",
+        ],
+        "regex": [
+            r"list (?:the )?closed (?:jira )?tickets",
+            r"\bclosed tickets\b",
+        ],
+    },
+    {
+        "route": "meridian_open_tickets",
+        "source": "handler:meridian_open_tickets",
+        "handler": handlers.meridian_open_tickets,
+        "any": [
+            "list open tickets",
+            "open tickets",
+            "open jira tickets",
+            "show open tickets",
+            "list the open tickets",
+        ],
+        "regex": [
+            r"list (?:the )?open (?:jira )?tickets",
+            r"\bopen tickets\b",
+        ],
+    },
+    {
+        "route": "meridian_tickets",
+        "source": "handler:meridian_tickets",
+        "handler": handlers.meridian_tickets,
+        "any": [
+            "list live tickets",
+            "list the live tickets",
+            "list live jira",
+            "list the live jira tickets",
+            "show live tickets",
+            "live tickets",
+            "live jira tickets",
+            "what tickets are live",
+        ],
+        "regex": [
+            r"list (?:the )?(?:live )?(?:jira )?tickets",
+            r"\blive tickets\b",
+        ],
+    },
+    {
+        "route": "meridian_assignee",
+        "source": "handler:meridian_assignee",
+        "handler": handlers.meridian_assignee,
+        "any": [
+            "who is assigned",
+            "who's assigned",
+            "who is the assignee",
+            "assignee of this",
+            "assignee of the current",
+            "assignee of the ticket",
+            "assignee of this ticket",
+            "jira assignee",
+            "ticket assignee",
+            "assigned to this",
+            "assigned to the current",
+            "assigned to the ticket",
+        ],
+        "regex": [
+            r"who(?:['’]s| is) assigned",
+            r"assignee of (?:this|the current|the jira|the ticket)",
+            r"(?:jira|ticket) assignee",
+            r"assigned to (?:this|the current|the) (?:jira )?ticket",
+        ],
+    },
+    {
+        "route": "meridian_reporter",
+        "source": "handler:meridian_reporter",
+        "handler": handlers.meridian_reporter,
+        "any": [
+            "who opened",
+            "who opened this",
+            "who opened the current",
+            "who opened the ticket",
+            "who reported",
+            "who is the reporter",
+            "jira reporter",
+            "ticket reporter",
+            "reporter of this",
+            "reporter of the current",
+            "reporter of the ticket",
+        ],
+        "regex": [
+            r"who opened",
+            r"who reported",
+            r"reporter of (?:this|the current|the ticket|the jira)",
+            r"(?:jira|ticket) reporter",
+        ],
+    },
+    {
+        "route": "meridian_status",
+        "source": "handler:meridian_status",
+        "handler": handlers.meridian_status,
+        "any": [
+            "current jira status",
+            "jira status",
+            "ticket status",
+            "status of this ticket",
+            "status of the current ticket",
+            "status of this jira",
+            "status of the jira ticket",
+            "status of the current jira",
+        ],
+        "regex": [
+            r"(?:jira|ticket) status",
+            r"status of (?:this|the current|the) (?:jira )?ticket",
+            r"current status of (?:this|the) (?:jira )?ticket",
+        ],
+    },
     {
         "route": "login_api",
         "source": "handler:login_api",
@@ -428,12 +588,15 @@ def _match_rule(question: str) -> dict[str, Any] | None:
     blob = _normalize(question)
     padded = f" {blob} "
     for rule in RULES:
-        for token in rule["any"]:
+        for token in rule.get("any") or []:
             needle = token.lower()
             if needle.startswith(" ") or needle.endswith(" "):
                 if needle in padded:
                     return rule
             elif needle in blob:
+                return rule
+        for pattern in rule.get("regex") or []:
+            if re.search(pattern, blob, re.I):
                 return rule
     return None
 
@@ -446,6 +609,8 @@ def annotate_source(result: dict[str, Any]) -> dict[str, Any]:
         kind, label = "kb", "Knowledge base · cited catalog"
     elif route_name == "run_suite" or source.startswith("handler:run_suite"):
         kind, label = "suite", "Suite catalog · pytest markers"
+    elif route_name.startswith("meridian_") or source.startswith("handler:meridian"):
+        kind, label = "handler", "Handler · live Meridian desk"
     elif source.startswith("fallback") or route_name == "fallback":
         kind, label = "fallback", "Fallback · no match"
     else:
@@ -508,7 +673,14 @@ def route(
 
 
 def rules_for_export() -> list[dict[str, Any]]:
-    return [
-        {"route": rule["route"], "source": rule["source"], "any": list(rule["any"])}
-        for rule in RULES
-    ]
+    exported = []
+    for rule in RULES:
+        row = {
+            "route": rule["route"],
+            "source": rule["source"],
+            "any": list(rule.get("any") or []),
+        }
+        if rule.get("regex"):
+            row["regex"] = list(rule["regex"])
+        exported.append(row)
+    return exported
