@@ -151,7 +151,7 @@ export default function TermsPage() {
       <div className="shell">
         <h1>Terms of Use</h1>
         <p className="updated">Last updated: May 6, 2026.</p>
-        <div className="legal-layout">
+        <div className="legal-grid">
           <nav aria-label="Terms sections">
             {SECTIONS.map((section) => (
               <a key={section.id} href={`#${section.id}`}>{section.heading}</a>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FillPair } from "@/components/fill-pair";
-import { AboutVisual } from "@/components/visuals";
+import { HeroSplit } from "@/components/hero-split";
+import { AboutScene } from "@/components/scenes";
 
 export const metadata: Metadata = { title: "About" };
 
@@ -53,78 +53,62 @@ export default function AboutPage() {
     <>
       <section className="hero">
         <div className="shell">
-          <FillPair
+          <HeroSplit
             copy={
               <>
-                <p className="eyebrow">About GaussIQ</p>
+                <p className="kicker">About GaussIQ</p>
                 <h1>We’ve lived the problem.</h1>
-                <p className="lede">Workflow improves. Execution still breaks.</p>
-                <p className="hero-body">
+                <p className="deck">Workflow improves. Execution still breaks.</p>
+                <p className="body">
                   Across decades of building and scaling enterprise support, the same gap showed up everywhere. GaussIQ exists to bring execution intelligence to every support decision.
                 </p>
-                <div className="hero-actions">
-                  <Link className="btn btn-primary" href="#team">Meet the team</Link>
-                  <Link className="btn btn-secondary" href="/product">See the product</Link>
+                <div className="actions">
+                  <Link className="pill" href="#team">Meet the team</Link>
+                  <Link className="pill-ghost" href="/product">See the product</Link>
                 </div>
               </>
             }
-            visual={<AboutVisual />}
+            scene={<AboutScene />}
           />
         </div>
       </section>
 
-      <section className="section" id="why">
+      <section className="band band-gray" id="mission">
         <div className="shell">
-          <p className="eyebrow">Why we exist</p>
-          <h2>Organizations invested in tools. Execution still depends on judgment and rework.</h2>
-          <div className="cards two">
-            <article className="card">
-              <h3>What teams already own</h3>
-              <p>Tools, dashboards, knowledge bases, and AI. The information is still fragmented. Decisions stay inconsistent. Outcomes stay uncertain.</p>
-            </article>
-            <article className="card">
-              <h3>What still happens</h3>
-              <p>Work is misrouted. Escalations pile up. Engineers search instead of solve. GaussIQ connects signals and recommends the best way to resolve an issue before work begins.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section-mist" id="mission">
-        <div className="shell">
-          <p className="eyebrow">Our mission</p>
-          <h2>Build the execution intelligence layer the enterprise world is missing.</h2>
+          <p className="kicker">Our mission</p>
+          <h2>The intelligence layer enterprise support is missing.</h2>
           <p className="intro">Better execution decisions lead to better outcomes for customers, teams, and the business.</p>
-          <div className="cards four">
-            <article className="card"><h3>Identify what matters</h3><p>Surface the work that changes the outcome.</p></article>
-            <article className="card"><h3>Align the right skills</h3><p>Match the case to demonstrated capability.</p></article>
-            <article className="card"><h3>Coordinate systems</h3><p>Bring the systems you already run into one decision.</p></article>
-            <article className="card"><h3>Improve every day</h3><p>Learn from the work that just finished.</p></article>
+          <div className="grid4">
+            <article className="tile"><h3>Identify what matters</h3><p>Surface the work that changes the outcome.</p></article>
+            <article className="tile"><h3>Align the right skills</h3><p>Match the case to demonstrated capability.</p></article>
+            <article className="tile"><h3>Coordinate systems</h3><p>Bring the systems you already run into one decision.</p></article>
+            <article className="tile"><h3>Improve every day</h3><p>Learn from the work that just finished.</p></article>
           </div>
         </div>
       </section>
 
-      <section className="section" id="story">
-        <div className="shell">
-          <p className="eyebrow">Founding story</p>
-          <h2>Support created value. Too much of its intelligence went unused.</h2>
+      <section className="band" id="story">
+        <div className="shell" style={{ maxWidth: 860 }}>
+          <p className="kicker">Founding story</p>
+          <p className="quote">
+            Support created value. Too much of its intelligence went unused.
+          </p>
           <p className="intro">
             We spent our careers in enterprise support. It was essential to customers and the business, and too often treated as a cost center. Every case holds evidence about products, customers, expertise, and what it takes to solve a problem. That knowledge is scattered, and too much of it is lost to the next engineer.
           </p>
           <p className="intro">
-            GaussIQ connects cases, knowledge, skills, and operational experience so organizations can decide the best way to resolve an issue. It makes people more effective, shows where AI agents and automation help, and gives leaders a clearer view of teams, operations, and investment. The ambition is larger than faster cases: unlock the intelligence already inside support.
+            GaussIQ connects cases, knowledge, skills, and operational experience so organizations can decide the best way to resolve an issue. It makes people more effective, shows where AI agents and automation help, and gives leaders a clearer view of teams, operations, and investment.
           </p>
         </div>
       </section>
 
-      <section className="section section-mist" id="team">
+      <section className="band band-gray" id="team">
         <div className="shell">
-          <p className="eyebrow">Our team</p>
           <h2>Operators. Builders. Problem solvers.</h2>
-          <div className="team">
+          <div className="people">
             {TEAM.map((person) => (
               <article className="person" key={person.name}>
-                <img src={person.photo} alt={person.name} />
+                <img src={person.photo} alt="" />
                 <div>
                   <h3>{person.name}</h3>
                   <p className="role">{person.role}</p>
@@ -137,13 +121,12 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="section section-navy">
+      <section className="cta-band">
         <div className="shell">
-          <p className="eyebrow">Our approach</p>
           <h2>A focused, senior team. One mission.</h2>
-          <p className="intro">We work with a select group of design partners and early customers to co-create, learn fast, and deliver measurable impact.</p>
-          <div className="hero-actions">
-            <Link className="btn btn-light" href="/early-adoption">Early adoption</Link>
+          <p>We work with a select group of design partners and early customers to co-create, learn fast, and deliver measurable impact.</p>
+          <div className="actions">
+            <Link className="pill pill-white" href="/early-adoption">Early adoption</Link>
           </div>
         </div>
       </section>

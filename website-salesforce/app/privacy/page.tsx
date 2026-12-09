@@ -102,7 +102,7 @@ export default function PrivacyPage() {
       <div className="shell">
         <h1>Privacy Policy</h1>
         <p className="updated">Last updated: May 6, 2026. How GaussIQ handles privacy and personal information.</p>
-        <div className="legal-layout">
+        <div className="legal-grid">
           <nav aria-label="Privacy sections">
             {SECTIONS.map((section) => (
               <a key={section.id} href={`#${section.id}`}>{section.heading}</a>
