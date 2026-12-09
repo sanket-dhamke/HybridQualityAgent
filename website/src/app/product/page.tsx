@@ -35,16 +35,16 @@ export default function ProductPage() {
             </div>
           </div>
           <figure className="hero-visual">
-            <a href="/media/product-dashboard.jpg">
+            <a href="/media/product-dashboard.png">
               <img
-                src="/media/product-dashboard.jpg"
-                width={1754}
+                src="/media/product-dashboard.png"
+                width={1755}
                 height={896}
                 alt="Actual GaussIQ Execution Intelligence Overview showing customer outcome performance and four intelligence cards: AI Execution Intelligence, Skill Intelligence Layer, Complexity Intelligence, and Customer Intelligence."
               />
             </a>
             <figcaption>
-              <a href="/media/product-dashboard.jpg">
+              <a href="/media/product-dashboard.png">
                 View full dashboard <span aria-hidden="true">↗</span>
               </a>
             </figcaption>
@@ -61,7 +61,7 @@ export default function ProductPage() {
           </p>
           <figure className="visual" style={{ marginTop: 28 }}>
             <img
-              src="/media/how-it-works.jpg"
+              src="/media/how-it-works.png"
               alt="Enterprise evidence flows into the GaussIQ Execution Intelligence Layer, helping support engineers resolve cases and support leaders see what matters and know what to change."
             />
           </figure>
@@ -92,7 +92,7 @@ export default function ProductPage() {
             </div>
             <figure className="visual">
               <img
-                src="/media/response-plan.jpg"
+                src="/media/response-plan.png"
                 alt="GaussIQ response plan with likely root cause, action plan, verification and evidence."
               />
               <figcaption className="caption">Likely root cause • Action plan • Verification • Evidence</figcaption>
@@ -112,7 +112,7 @@ export default function ProductPage() {
             </div>
             <figure className="visual">
               <img
-                src="/media/execution-insight.jpg"
+                src="/media/execution-insight.png"
                 alt="GaussIQ AI Execution Intelligence insight detail showing ranked opportunities, confidence, evidence strength, recommended execution model, and projected benefits."
               />
             </figure>
@@ -143,7 +143,7 @@ export default function ProductPage() {
             </div>
             <figure className="visual">
               <img
-                src="/media/skills-intelligence.jpg"
+                src="/media/skills-intelligence.png"
                 alt="GaussIQ skills intelligence profile showing inferred skills, categories and proficiency."
               />
             </figure>

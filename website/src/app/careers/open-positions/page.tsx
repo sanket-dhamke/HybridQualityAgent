@@ -11,7 +11,7 @@ export default function OpenPositionsPage() {
   return (
     <main id="main">
       <section className="page-hero hero-wash">
-        <div className="shell hero-grid">
+        <div className="shell">
           <div className="hero-copy">
             <p className="eyebrow">Open roles</p>
             <h1>
@@ -21,12 +21,6 @@ export default function OpenPositionsPage() {
               We’re building the execution intelligence layer the enterprise world is missing. Check back here for future opportunities to help shape a new category in enterprise software.
             </p>
           </div>
-          <figure className="hero-visual">
-            <img
-              src="/media/open-positions.jpg"
-              alt=""
-            />
-          </figure>
         </div>
       </section>
 

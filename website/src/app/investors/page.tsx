@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { InvestorHeroArt } from "@/components/illustrations";
 import { Arrow } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -33,7 +32,7 @@ export default function InvestorsPage() {
             </div>
           </div>
           <figure className="hero-visual">
-            <InvestorHeroArt />
+            <img src="/media/execution-gap.png" alt="Execution gap visualization" />
           </figure>
         </div>
       </section>
@@ -67,7 +66,7 @@ export default function InvestorsPage() {
               <p>That gap leads to slower resolution, unnecessary escalations, higher costs, and poor customer outcomes.</p>
             </div>
             <figure className="visual">
-              <img src="/media/execution-gap.jpg" alt="Execution gap visualization" />
+              <img src="/media/execution-gap.png" alt="Execution gap visualization" />
             </figure>
             <div>
               <p className="eyebrow">A Massive Market Opportunity</p>

@@ -40,7 +40,7 @@ export default function EarlyAdoptionPage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/insight-to-outcome.jpg"
+              src="/media/insight-to-outcome.png"
               alt="Insights, knowledge, history, people and context flow through GaussIQ to improve resolution, escalations, execution consistency and expert capacity."
             />
           </figure>
@@ -152,7 +152,7 @@ export default function EarlyAdoptionPage() {
             </p>
           </div>
           <figure className="visual">
-            <img src="/media/trust-wave.jpg" alt="" />
+            <img src="/media/trust-wave.png" alt="" />
           </figure>
         </div>
       </section>

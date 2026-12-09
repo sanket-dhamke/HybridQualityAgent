@@ -39,7 +39,7 @@ export default function HomePage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/home-overview.jpg"
+              src="/media/home-overview.png"
               width={1280}
               height={720}
               alt="GaussIQ connects enterprise support signals to help teams resolve cases and improve support operations."
@@ -227,7 +227,7 @@ export default function HomePage() {
               </div>
               <p>Every completed execution becomes new evidence.</p>
               <p>The platform continuously learns and improves future recommendations.</p>
-              <img src="/media/infinity.jpg" alt="" style={{ width: 120, marginTop: 12, borderRadius: 16 }} />
+              <img src="/media/infinity.png" alt="" style={{ width: "100%", height: "auto", marginTop: 16, borderRadius: 16, objectFit: "contain" }} />
             </article>
           </div>
           <p className="how-tagline">Execution Intelligence becomes smarter with every decision.</p>
@@ -237,7 +237,7 @@ export default function HomePage() {
       <section className="cta-band">
         <div className="shell cta-inner">
           <div className="cta-mark">
-            <img src="/media/sphere.jpg" alt="Blue Sphere" />
+            <img src="/media/sphere.png" alt="Blue Sphere" />
           </div>
           <div>
             <h2>

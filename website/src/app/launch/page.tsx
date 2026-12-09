@@ -39,7 +39,7 @@ export default function LaunchPage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/launch-dashboard.jpg"
+              src="/media/launch-dashboard.png"
               width={1586}
               height={928}
               alt="GaussIQ Execution Intelligence dashboard displayed on a laptop, showing customer outcomes and AI, skill, complexity, and customer intelligence"
@@ -165,10 +165,10 @@ export default function LaunchPage() {
 
       <section className="section band-white" aria-labelledby="proof-heading">
         <div className="shell split">
-          <a href="/media/case-response-plan.jpg">
+          <a href="/media/case-response-plan.png">
             <figure className="visual">
               <img
-                src="/media/case-response-plan.jpg"
+                src="/media/case-response-plan.png"
                 alt="GaussIQ case response plan with diagnostic chain, evidence-backed troubleshooting steps, and ownership timeline, using fictional demonstration data"
               />
             </figure>
@@ -192,7 +192,7 @@ export default function LaunchPage() {
       <section className="cta-band">
         <div className="shell cta-inner">
           <div className="cta-mark">
-            <img src="/media/sphere.jpg" alt="Blue Sphere" />
+            <img src="/media/sphere.png" alt="Blue Sphere" />
           </div>
           <div>
             <h2>Ready to see GaussIQ in action?</h2>
