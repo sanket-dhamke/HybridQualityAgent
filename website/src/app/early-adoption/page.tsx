@@ -38,7 +38,7 @@ export default function EarlyAdoptionPage() {
               </a>
             </div>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/insight-to-outcome.jpg"
               alt="Insights, knowledge, history, people and context flow through GaussIQ to improve resolution, escalations, execution consistency and expert capacity."

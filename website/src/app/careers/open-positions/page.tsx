@@ -21,7 +21,7 @@ export default function OpenPositionsPage() {
               We’re building the execution intelligence layer the enterprise world is missing. Check back here for future opportunities to help shape a new category in enterprise software.
             </p>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/open-positions.jpg"
               alt=""

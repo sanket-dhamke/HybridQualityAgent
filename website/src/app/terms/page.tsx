@@ -41,7 +41,7 @@ export default function TermsPage() {
             </p>
             <p className="updated">Last updated: May 6, 2026</p>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img src="/media/terms-wave.jpg" alt="" />
           </figure>
         </div>

@@ -34,17 +34,15 @@ export default function ProductPage() {
               </a>
             </div>
           </div>
-          <figure>
-            <div className="visual">
-              <a href="/media/product-dashboard.jpg">
-                <img
-                  src="/media/product-dashboard.jpg"
-                  width={1754}
-                  height={896}
-                  alt="Actual GaussIQ Execution Intelligence Overview showing customer outcome performance and four intelligence cards: AI Execution Intelligence, Skill Intelligence Layer, Complexity Intelligence, and Customer Intelligence."
-                />
-              </a>
-            </div>
+          <figure className="hero-visual">
+            <a href="/media/product-dashboard.jpg">
+              <img
+                src="/media/product-dashboard.jpg"
+                width={1754}
+                height={896}
+                alt="Actual GaussIQ Execution Intelligence Overview showing customer outcome performance and four intelligence cards: AI Execution Intelligence, Skill Intelligence Layer, Complexity Intelligence, and Customer Intelligence."
+              />
+            </a>
             <figcaption>
               <a href="/media/product-dashboard.jpg">
                 View full dashboard <span aria-hidden="true">↗</span>

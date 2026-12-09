@@ -37,7 +37,7 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/home-overview.jpg"
               width={1280}

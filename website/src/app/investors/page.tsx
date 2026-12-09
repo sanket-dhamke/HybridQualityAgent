@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { InvestorHeroArt } from "@/components/illustrations";
 import { Arrow } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -31,22 +32,26 @@ export default function InvestorsPage() {
               </a>
             </div>
           </div>
-          <aside className="panel" aria-labelledby="highlights-title">
-            <h2 id="highlights-title" style={{ fontSize: 28 }}>
-              Investment Highlights
-            </h2>
-            <div className="highlight">
-              {HIGHLIGHTS.map(([src, title, body]) => (
-                <article key={title}>
-                  <img className="light-icon" src={src} alt="" />
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{body}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </aside>
+          <figure className="hero-visual">
+            <InvestorHeroArt />
+          </figure>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="shell panel" aria-labelledby="highlights-title">
+          <h2 id="highlights-title">Investment Highlights</h2>
+          <div className="highlight">
+            {HIGHLIGHTS.map(([src, title, body]) => (
+              <article key={title}>
+                <img className="light-icon" src={src} alt="" />
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 

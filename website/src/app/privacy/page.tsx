@@ -33,7 +33,7 @@ export default function PrivacyPage() {
             </p>
             <p className="updated">Last updated: May 6, 2026</p>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img src="/media/privacy-wave.jpg" alt="" />
           </figure>
         </div>

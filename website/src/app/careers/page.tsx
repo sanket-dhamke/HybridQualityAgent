@@ -28,7 +28,7 @@ export default function CareersPage() {
               </Link>
             </div>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/careers-globe.jpg"
               alt="GaussIQ Execution Intelligence Layer connecting ticketing systems, knowledge, conversations, people and skills, and outcomes"

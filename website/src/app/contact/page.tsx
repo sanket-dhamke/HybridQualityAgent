@@ -20,7 +20,7 @@ export default function ContactPage() {
               Whether you’re exploring Execution Intelligence for your organization, discussing investment opportunities, or interested in joining our team, we’d love to start the conversation.
             </p>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img src="/media/contact-connections.jpg" alt="" />
           </figure>
         </div>

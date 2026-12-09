@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ApproachArt } from "@/components/illustrations";
 import { DarkIcon } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -69,7 +70,7 @@ export default function AboutPage() {
               We built GaussIQ to close that gap by bringing execution intelligence to every support decision.
             </p>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/about-cycle.jpg"
               width={1280}
@@ -194,8 +195,10 @@ export default function AboutPage() {
       </section>
 
       <section className="section">
-        <div className="shell panel split">
-          <img src="/media/cocreation.jpg" alt="" style={{ borderRadius: 18 }} />
+        <div className="shell approach-grid">
+          <figure className="hero-visual">
+            <ApproachArt />
+          </figure>
           <div>
             <p className="eyebrow">Our Approach</p>
             <h2>

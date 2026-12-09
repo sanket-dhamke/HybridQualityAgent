@@ -37,7 +37,7 @@ export default function LaunchPage() {
               </Link>
             </div>
           </div>
-          <figure className="visual">
+          <figure className="hero-visual">
             <img
               src="/media/launch-dashboard.jpg"
               width={1586}
