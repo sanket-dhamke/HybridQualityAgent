@@ -2,10 +2,10 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="site-footer">
-      <div className="shell footer-grid">
+    <footer className="foot">
+      <div className="shell foot-grid">
         <div>
-          <img className="footer-logo" src="/brand/GaussIQ-Logo-Sep-2026.png" alt="GaussIQ" />
+          <img className="foot-logo" src="/brand/GaussIQ-Logo-Sep-2026.png" alt="GaussIQ" />
           <p className="tagline">Execution intelligence for enterprise support teams.</p>
           <a href="https://www.linkedin.com/company/gaussiq/">LinkedIn</a>
           <a href="mailto:hello@gaussiq.com">hello@gaussiq.com</a>
@@ -25,19 +25,19 @@ export function Footer() {
           <Link href="/contact">Contact</Link>
         </div>
         <div>
-          <h2>Early Adoption</h2>
-          <Link href="/early-adoption">Program overview</Link>
+          <h2>Early adoption</h2>
+          <Link href="/early-adoption">Program</Link>
           <Link href="/early-adoption#program">How it runs</Link>
-          <Link href="/early-adoption#fit">Who it is for</Link>
+          <Link href="/early-adoption#fit">Who it fits</Link>
         </div>
         <div>
           <h2>Investors</h2>
           <Link href="/investors">Overview</Link>
-          <Link href="/investors#traction">Early traction</Link>
+          <Link href="/investors#traction">Traction</Link>
           <a href="mailto:investors@gaussiq.com">Investor inquiries</a>
         </div>
       </div>
-      <div className="shell legal-row">
+      <div className="shell legalbar">
         <span>© 2026 GaussIQ. All rights reserved.</span>
         <span>
           <Link href="/privacy">Privacy Policy</Link>
