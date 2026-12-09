@@ -200,6 +200,7 @@ strong { color: var(--ink); }
   border-radius: 0;
 }
 .hero-visual img,
+.hero-visual video,
 .hero-visual a,
 .hero-visual svg {
   position: static;
@@ -631,7 +632,7 @@ textarea { min-height: 140px; resize: vertical; }
 
 @media (max-width: 900px) {
   .hero-grid, .approach-grid { grid-template-columns: 1fr; }
-  .hero-visual, .hero-visual img, .hero-visual svg, .approach-grid img { width: 100%; height: auto; }
+  .hero-visual, .hero-visual img, .hero-visual video, .hero-visual svg, .approach-grid img { width: 100%; height: auto; }
   .hero-visual .hero-pan { height: auto; overflow: visible; background: transparent; }
   .hero-visual .hero-pan img { width: 100%; height: auto; max-width: 100%; }
 }
@@ -671,7 +672,7 @@ textarea { min-height: 140px; resize: vertical; }
   .section { padding: 56px 0; }
   .page-hero { padding: 28px 0 12px; }
   .page-hero .shell { width: min(1320px, calc(100% - 32px)); }
-  .hero-visual, .hero-visual img, .hero-visual svg, .approach-grid img { width: 100%; height: auto; }
+  .hero-visual, .hero-visual img, .hero-visual video, .hero-visual svg, .approach-grid img { width: 100%; height: auto; }
   .hero-visual .hero-pan { height: auto; overflow: visible; }
   .hero-visual .hero-pan img { width: 100%; height: auto; max-width: 100%; }
   .shell { width: min(var(--shell), calc(100% - 32px)); }

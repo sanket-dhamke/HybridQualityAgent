@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeroVideo } from "@/components/HeroVideo";
 import { Arrow, Checks, DarkIcon } from "@/components/ui";
 
 export default function HomePage() {
@@ -38,12 +39,7 @@ export default function HomePage() {
             </div>
           </div>
           <figure className="hero-visual">
-            <img
-              src="/media/home-overview.jpg"
-              width={1280}
-              height={720}
-              alt="GaussIQ connects enterprise support signals to help teams resolve cases and improve support operations."
-            />
+            <HeroVideo />
           </figure>
         </div>
       </section>
