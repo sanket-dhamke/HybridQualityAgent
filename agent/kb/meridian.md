@@ -7,6 +7,6 @@ This agent does not clone a GaussIQ UI and does not rename Meridian to GaussIQ. 
 - `GET /api/jira` — live queue links (`caseId`, `key`, `url`, `status`, `assignee`, `reporter`)
 - `GET /api/jira/case/{id}` — one ticket (`connected`, `linked`, `key`, `url`, `status`, `assignee`, `reporter`, `summary`, `comments`, `files`, `knowledge`, `telemetry`)
 
-Base URL is `MERIDIAN_BASE_URL`, default `http://127.0.0.1:3847`. Every ticket question hits both APIs with `Cache-Control: no-cache` (no stored queue). Case ids from the live queue are hydrated with `/api/jira/case/{id}` so open vs closed, assignee, and who closed/resolved match Jira at that moment (Meridian itself refreshes about every 15s). If the desk is not reachable, say so — never replay sample desk data as live.
+Base URL is `MERIDIAN_BASE_URL`, default `http://127.0.0.1:3847`. Every ticket question hits both APIs with `Cache-Control: no-cache` (no stored queue). Case ids and Jira keys (including `SCRUM-1`) from the live queue are hydrated with `/api/jira/case/{id}` so open count, assignee, who a ticket should go to, load, and user history/strength match Jira at that moment (Meridian itself refreshes about every 15s). Recommendations use only people named on the live tickets. If the desk is not reachable, say so — never replay sample desk data as live.
 
 Jira tokens are never stored in this repository. This connector does not talk to Splunk or Datadog.

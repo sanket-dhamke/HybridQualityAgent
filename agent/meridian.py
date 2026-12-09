@@ -21,7 +21,8 @@ DEFAULT_BASE_URL = "http://127.0.0.1:3847"
 TIMEOUT_SEC = 5.0
 LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant."
 
-_TICKET_REF = re.compile(r"\b([A-Za-z]{2,4}-\d{1,6})\b")
+# Helios-style case ids (CS-4391) and Jira keys (SCRUM-1, MER-12).
+_TICKET_REF = re.compile(r"\b([A-Za-z][A-Za-z0-9]{1,9}-\d{1,6})\b")
 _CLOSED = frozenset({"done", "closed", "resolved", "cancelled", "canceled"})
 _NO_CACHE_HEADERS = {
     "Accept": "application/json",
@@ -135,18 +136,23 @@ def _match_issue(issues: list[dict[str, Any]], ref: str | None) -> dict[str, Any
     return None
 
 
+def _add_id(ids: list[str], value: Any) -> None:
+    text = str(value or "").strip().upper()
+    if text and text not in ids:
+        ids.append(text)
+
+
 def _case_ids_to_fetch(queue: dict[str, Any], ref: str | None) -> list[str]:
     ids: list[str] = []
     issues = _issues(queue)
     matched = _match_issue(issues, ref)
-    if matched and matched.get("caseId"):
-        ids.append(str(matched["caseId"]).upper())
-    if ref and ref not in ids:
-        ids.append(ref)
+    if matched:
+        _add_id(ids, matched.get("caseId"))
+        _add_id(ids, matched.get("key"))
+    _add_id(ids, ref)
     for row in issues:
-        case_id = str(row.get("caseId") or "").strip().upper()
-        if case_id and case_id not in ids:
-            ids.append(case_id)
+        _add_id(ids, row.get("caseId"))
+        _add_id(ids, row.get("key"))
     return ids
 
 
@@ -202,6 +208,16 @@ def _overlay_case(issue: dict[str, Any], detail: dict[str, Any] | None) -> dict[
     return row
 
 
+def _detail_for(issue: dict[str, Any], cases: dict[str, Any]) -> dict[str, Any] | None:
+    case_id = str(issue.get("caseId") or "").upper()
+    key = str(issue.get("key") or "").upper()
+    for needle in (case_id, key):
+        detail = cases.get(needle)
+        if isinstance(detail, dict) and detail.get("connected") and detail.get("linked"):
+            return detail
+    return cases.get(case_id) or cases.get(key)
+
+
 def _hydrated_rows(live: dict[str, Any]) -> list[dict[str, Any]]:
     queue = live.get("queue") if isinstance(live.get("queue"), dict) else {}
     cases = live.get("cases") if isinstance(live.get("cases"), dict) else {}
@@ -209,11 +225,13 @@ def _hydrated_rows(live: dict[str, Any]) -> list[dict[str, Any]]:
     seen: set[str] = set()
     for issue in _issues(queue):
         case_id = str(issue.get("caseId") or "").upper()
-        detail = cases.get(case_id)
-        row = _overlay_case(issue, detail)
+        key = str(issue.get("key") or "").upper()
+        row = _overlay_case(issue, _detail_for(issue, cases))
         rows.append(row)
         if case_id:
             seen.add(case_id)
+        if key:
+            seen.add(key)
     ref = live.get("ref")
     if ref and str(ref).upper() not in seen:
         detail = cases.get(str(ref).upper())
@@ -234,7 +252,7 @@ def _row_for_ref(rows: list[dict[str, Any]], ref: str | None) -> dict[str, Any] 
 def handle(question: str, intent: str) -> dict[str, Any]:
     try:
         live = load_live(question)
-        answer, metrics = _format(live, intent)
+        answer, metrics = _format(live, intent, question)
         paths = list(live.get("paths") or ["/api/jira"])
         ok = True
     except MeridianUnavailable as exc:
@@ -272,7 +290,7 @@ def handle(question: str, intent: str) -> dict[str, Any]:
     }
 
 
-def _format(live: dict[str, Any], intent: str) -> tuple[str, dict[str, Any]]:
+def _format(live: dict[str, Any], intent: str, question: str = "") -> tuple[str, dict[str, Any]]:
     queue = live.get("queue") if isinstance(live.get("queue"), dict) else {}
     if queue.get("connected") is False:
         reason = str(
@@ -289,6 +307,20 @@ def _format(live: dict[str, Any], intent: str) -> tuple[str, dict[str, Any]]:
 
     rows = _hydrated_rows(live)
     ref = live.get("ref")
+
+    if intent == "open_count":
+        return _format_open_count(rows)
+    if intent == "person_tickets":
+        return _format_person_tickets(rows, question)
+    if intent == "recommend":
+        return _format_recommend(rows, ref)
+    if intent == "rebalance":
+        return _format_rebalance(rows)
+    if intent == "history":
+        return _format_history(rows, question)
+    if intent == "assignee" and not ref:
+        return _format_assignee_roster(rows)
+
     if ref:
         matched = _row_for_ref(rows, ref)
         if matched:
@@ -503,4 +535,339 @@ def _format_grouped(rows: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
         "open": len(open_rows),
         "closed": len(closed_rows),
         "keys": [row.get("key") for row in rows],
+    }
+
+
+def _empty_person() -> dict[str, Any]:
+    return {
+        "open_assigned": 0,
+        "closed_assigned": 0,
+        "reported_open": 0,
+        "reported_closed": 0,
+        "comments": 0,
+        "keys_open": [],
+        "keys_closed": [],
+        "keys_reported": [],
+    }
+
+
+def _people_stats(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    stats: dict[str, dict[str, Any]] = {}
+
+    def ensure(name: str) -> dict[str, Any]:
+        stats.setdefault(name, _empty_person())
+        return stats[name]
+
+    for row in rows:
+        label = _ticket_label(row.get("caseId"), row.get("key"))
+        assignee = str(row.get("assignee") or "").strip()
+        reporter = str(row.get("reporter") or "").strip()
+        open_row = _is_open(row.get("status"))
+        if assignee:
+            person = ensure(assignee)
+            if open_row:
+                person["open_assigned"] += 1
+                person["keys_open"].append(label)
+            else:
+                person["closed_assigned"] += 1
+                person["keys_closed"].append(label)
+        if reporter:
+            person = ensure(reporter)
+            person["keys_reported"].append(label)
+            if open_row:
+                person["reported_open"] += 1
+            else:
+                person["reported_closed"] += 1
+        for comment in row.get("comments") or []:
+            if not isinstance(comment, dict):
+                continue
+            author = str(comment.get("author") or "").strip()
+            if author:
+                ensure(author)["comments"] += 1
+    return stats
+
+
+def _person_from_question(question: str, stats: dict[str, dict[str, Any]]) -> str | None:
+    blob = (question or "").lower()
+    names = sorted(stats, key=len, reverse=True)
+    for name in names:
+        if name.lower() in blob:
+            return name
+    if "sanket" in blob:
+        for name in names:
+            if "sanket" in name.lower():
+                return name
+    return names[0] if len(names) == 1 else None
+
+
+def _strength_score(row: dict[str, Any]) -> int:
+    return (
+        int(row["closed_assigned"]) * 4
+        + int(row["comments"]) * 2
+        + int(row["reported_closed"])
+        - int(row["open_assigned"])
+    )
+
+
+def _ranked_people(stats: dict[str, dict[str, Any]]) -> list[str]:
+    return sorted(
+        stats,
+        key=lambda name: (-_strength_score(stats[name]), stats[name]["open_assigned"], name.lower()),
+    )
+
+
+def _format_open_count(rows: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    open_rows = [row for row in rows if _is_open(row.get("status"))]
+    unassigned = [row for row in open_rows if not str(row.get("assignee") or "").strip()]
+    n = len(open_rows)
+    noun = "case" if n == 1 else "cases"
+    line = f"{n} open {noun} on the live Meridian Jira queue"
+    if unassigned:
+        line += f" ({len(unassigned)} Unassigned)"
+    line += "."
+    keys = [_ticket_label(row.get("caseId"), row.get("key")) for row in open_rows]
+    return f"{line} {LAB_NOTE}", {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "open": n,
+        "unassigned": len(unassigned),
+        "keys": keys,
+    }
+
+
+def _format_assignee_roster(rows: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    open_rows = [row for row in rows if _is_open(row.get("status"))]
+    if not open_rows:
+        return (
+            f"There are no open Jira tickets on the live Meridian desk right now. {LAB_NOTE}",
+            {"ok": True, "connected": True, "mode": "live", "open": 0},
+        )
+    grouped: dict[str, list[str]] = {}
+    for row in open_rows:
+        name = str(row.get("assignee") or "").strip() or "Unassigned"
+        grouped.setdefault(name, []).append(_ticket_label(row.get("caseId"), row.get("key")))
+    lines = ["Who is assigned (live Meridian Jira, no cache):"]
+    for name in sorted(grouped, key=lambda item: (item == "Unassigned", item.lower())):
+        labels = ", ".join(grouped[name])
+        lines.append(f"- {name} ({len(grouped[name])}): {labels}")
+    lines.append(LAB_NOTE)
+    return "\n".join(lines), {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "open": len(open_rows),
+        "unassigned": len(grouped.get("Unassigned") or []),
+        "assignees": {name: labels for name, labels in grouped.items() if name != "Unassigned"},
+    }
+
+
+def _format_person_tickets(rows: list[dict[str, Any]], question: str) -> tuple[str, dict[str, Any]]:
+    stats = _people_stats(rows)
+    person = _person_from_question(question, stats)
+    if not person:
+        named = "Sanket Dhamke" if "sanket" in (question or "").lower() else "that person"
+        return (
+            f"No live Jira tickets name {named} as assignee or reporter. "
+            "That is the live read, not sample data. "
+            f"{LAB_NOTE}",
+            {"ok": True, "connected": True, "mode": "live", "person": named, "assigned": []},
+        )
+    info = stats[person]
+    lines = [f"{person} on the live Meridian Jira queue (no cache):"]
+    if info["keys_open"]:
+        lines.append(
+            f"- Assigned open ({info['open_assigned']}): " + ", ".join(info["keys_open"])
+        )
+    else:
+        lines.append("- Assigned open: none")
+    if info["keys_closed"]:
+        lines.append(
+            f"- Assigned closed ({info['closed_assigned']}): " + ", ".join(info["keys_closed"])
+        )
+    if info["keys_reported"]:
+        lines.append(f"- Reporter on: " + ", ".join(info["keys_reported"]))
+    lines.append(LAB_NOTE)
+    return "\n".join(lines), {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "person": person,
+        "assigned": list(info["keys_open"]),
+        "closed": list(info["keys_closed"]),
+        "reported": list(info["keys_reported"]),
+    }
+
+
+def _format_recommend(rows: list[dict[str, Any]], ref: str | None) -> tuple[str, dict[str, Any]]:
+    stats = _people_stats(rows)
+    ranked = _ranked_people(stats)
+    targets = []
+    if ref:
+        matched = _row_for_ref(rows, ref)
+        if not matched:
+            return (
+                f"No live Jira ticket matching {ref} is on the Meridian desk right now. {LAB_NOTE}",
+                {"ok": True, "connected": True, "mode": "live", "ref": ref, "recommend": None},
+            )
+        targets = [matched]
+    else:
+        targets = [
+            row
+            for row in rows
+            if _is_open(row.get("status")) and not str(row.get("assignee") or "").strip()
+        ]
+        if not targets:
+            targets = [row for row in rows if _is_open(row.get("status"))]
+    if not targets:
+        return (
+            f"There are no open Jira tickets to recommend an owner for. {LAB_NOTE}",
+            {"ok": True, "connected": True, "mode": "live", "recommend": None},
+        )
+    if not ranked:
+        lines = [
+            "The live queue has no assignee or reporter names, so I will not invent an owner.",
+            LAB_NOTE,
+        ]
+        return "\n".join(lines), {"ok": True, "connected": True, "mode": "live", "recommend": None}
+
+    pick = ranked[0]
+    lines = [
+        "Who should own the ticket (live Jira history on Meridian, not a GaussIQ clone):"
+    ]
+    recs = []
+    for row in targets:
+        label = _ticket_label(row.get("caseId"), row.get("key"))
+        current = str(row.get("assignee") or "").strip()
+        reporter = str(row.get("reporter") or "").strip()
+        owner = current or pick
+        why = []
+        if current:
+            why.append(f"already assigned to {current}")
+        else:
+            why.append(f"Unassigned; live history ranks {pick} first")
+            if reporter:
+                why.append(f"reporter is {reporter}")
+            info = stats.get(pick) or _empty_person()
+            why.append(
+                f"{pick} has {info['closed_assigned']} closed-as-assignee, "
+                f"{info['open_assigned']} open assigned"
+            )
+        recs.append(owner)
+        lines.append(f"- {label} should go to {owner}. " + "; ".join(why) + ".")
+    lines.append("Recommendation uses only people named on the live tickets.")
+    lines.append(LAB_NOTE)
+    return "\n".join(lines), {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "recommend": recs[0] if recs else None,
+        "ranked": ranked,
+    }
+
+
+def _format_rebalance(rows: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    stats = _people_stats(rows)
+    open_rows = [row for row in rows if _is_open(row.get("status"))]
+    unassigned = [row for row in open_rows if not str(row.get("assignee") or "").strip()]
+    ranked = _ranked_people(stats)
+    lines = ["Should another user take some tickets (live Meridian Jira, no cache):"]
+    if not open_rows:
+        lines.append("No open tickets on the live queue.")
+        lines.append(LAB_NOTE)
+        return "\n".join(lines), {"ok": True, "connected": True, "mode": "live", "rebalance": False}
+
+    for name in ranked:
+        info = stats[name]
+        lines.append(
+            f"- {name}: {info['open_assigned']} open assigned, "
+            f"{info['closed_assigned']} closed-as-assignee, "
+            f"{info['reported_open']} reported open."
+        )
+    lines.append(f"Unassigned open: {len(unassigned)} of {len(open_rows)}.")
+
+    rebalance = False
+    if len(ranked) <= 1:
+        only = ranked[0] if ranked else None
+        if only:
+            lines.append(
+                f"Only {only} is named on the live tickets. There is no other live Jira user "
+                "to take work until someone else is assigned, comments, or reports a ticket."
+            )
+        else:
+            lines.append("No live Jira people to rebalance to. I will not invent a user.")
+    else:
+        heavy = max(ranked, key=lambda name: stats[name]["open_assigned"])
+        light = min(ranked, key=lambda name: (stats[name]["open_assigned"], -_strength_score(stats[name])))
+        if unassigned and light != heavy:
+            rebalance = True
+            sample = ", ".join(
+                _ticket_label(row.get("caseId"), row.get("key")) for row in unassigned[:5]
+            )
+            extra = "…" if len(unassigned) > 5 else ""
+            lines.append(
+                f"Yes. {len(unassigned)} Unassigned tickets ({sample}{extra}) can go to {light} "
+                f"so {heavy} is not the only owner once people start taking work."
+            )
+        elif stats[heavy]["open_assigned"] - stats[light]["open_assigned"] >= 2:
+            rebalance = True
+            lines.append(
+                f"Yes. {heavy} has {stats[heavy]['open_assigned']} open assigned vs "
+                f"{light} with {stats[light]['open_assigned']}. Move some of {heavy}'s "
+                f"open tickets to {light} based on live closed history."
+            )
+        else:
+            lines.append(
+                "Open assigned load is already close across live users. No forced move."
+            )
+    lines.append(LAB_NOTE)
+    return "\n".join(lines), {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "rebalance": rebalance,
+        "unassigned": len(unassigned),
+        "people": ranked,
+    }
+
+
+def _format_history(rows: list[dict[str, Any]], question: str) -> tuple[str, dict[str, Any]]:
+    stats = _people_stats(rows)
+    if not stats:
+        return (
+            f"No live Jira people (assignee, reporter, or comment author) on the queue. {LAB_NOTE}",
+            {"ok": True, "connected": True, "mode": "live", "people": []},
+        )
+    focus = _person_from_question(question, stats)
+    names = [focus] if focus and focus in stats else _ranked_people(stats)
+    lines = [
+        "Live user history / strength from Meridian Jira (no cache, not a GaussIQ clone):"
+    ]
+    for name in names:
+        info = stats[name]
+        lines.append(
+            f"- {name}: assigned open {info['open_assigned']}, "
+            f"closed-as-assignee {info['closed_assigned']}, "
+            f"reported {info['reported_open'] + info['reported_closed']}, "
+            f"comments {info['comments']}."
+        )
+        if info["closed_assigned"] or info["comments"]:
+            lines.append(
+                f"  Strength: finished/commented work on the live tickets "
+                f"(score {_strength_score(info)})."
+            )
+        elif info["reported_open"] or info["reported_closed"]:
+            lines.append(
+                "  Strength: named as reporter on the live queue; no closed-as-assignee work in this read."
+            )
+        else:
+            lines.append("  Strength: named on live comments only.")
+    lines.append("Counts come only from this moment's GET /api/jira and GET /api/jira/case/{id}.")
+    lines.append(LAB_NOTE)
+    return "\n".join(lines), {
+        "ok": True,
+        "connected": True,
+        "mode": "live",
+        "people": names,
+        "focus": focus,
     }

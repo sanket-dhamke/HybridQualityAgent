@@ -301,8 +301,9 @@ def fallback(question: str) -> dict[str, Any]:
                 "list the lab tools, any security issues, why GMS is exposed, "
                 "or what config to upgrade for 1M / 10M assets. "
                 "Live Meridian desk (personal lab, not affiliated with GaussIQ, "
-                "dummy tenant): who is assigned to this Jira ticket, who opened it, "
-                "current Jira status, list open or closed tickets, who closed it."
+                "dummy tenant): how many cases are open, who is assigned, "
+                "who a ticket should go to, Sanket Dhamke assigned to which tickets, "
+                "whether another user should take some, user history/strength."
             ),
             "metrics": None,
             "citations": [],
@@ -892,4 +893,24 @@ def meridian_closed_tickets(question: str) -> dict[str, Any]:
 
 def meridian_closed(question: str) -> dict[str, Any]:
     return meridian.handle(question, "closed_by")
+
+
+def meridian_open_count(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "open_count")
+
+
+def meridian_person_tickets(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "person_tickets")
+
+
+def meridian_recommend(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "recommend")
+
+
+def meridian_rebalance(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "rebalance")
+
+
+def meridian_history(question: str) -> dict[str, Any]:
+    return meridian.handle(question, "history")
 

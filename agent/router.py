@@ -86,6 +86,11 @@ QUESTION_BANK = [
             "List open tickets",
             "List closed tickets",
             "Who closed the Jira ticket?",
+            "How many cases are open?",
+            "Sanket Dhamke assigned to which tickets?",
+            "Who should SCRUM-1 go to?",
+            "Should another user take some tickets?",
+            "What is Sanket Dhamke's history and strength?",
         ],
     },
 ]
@@ -146,6 +151,8 @@ CANNED_CHIPS = CANNED_QUESTIONS + [
     "List live tickets",
     "List closed tickets",
     "Who closed the Jira ticket?",
+    "How many cases are open?",
+    "Who should SCRUM-1 go to?",
 ]
 
 _YES = re.compile(
@@ -156,6 +163,106 @@ _NO = re.compile(r"^\s*(n|no|nope|skip|not now|later|don't|dont)\b", re.I)
 
 # Order is the contract. Specific automation routes sit in front of generic metrics/KB.
 RULES: list[dict[str, Any]] = [
+    {
+        "route": "meridian_open_count",
+        "source": "handler:meridian_open_count",
+        "handler": handlers.meridian_open_count,
+        "any": [
+            "how many cases open",
+            "how many cases are open",
+            "how many open cases",
+            "how many tickets are open",
+            "how many open tickets",
+            "how many tickets open",
+            "open case count",
+            "count of open cases",
+            "how many open jira",
+        ],
+        "regex": [
+            r"how many (?:cases|tickets) (?:are )?open",
+            r"how many open (?:cases|tickets|jira)",
+        ],
+    },
+    {
+        "route": "meridian_person_tickets",
+        "source": "handler:meridian_person_tickets",
+        "handler": handlers.meridian_person_tickets,
+        "any": [
+            "assigned to which",
+            "which tickets",
+            "tickets assigned to",
+            "sanket dhamke assigned",
+            "what tickets does",
+            "what tickets is",
+            "which ticket is assigned to",
+        ],
+        "regex": [
+            r"assigned to which",
+            r"which tickets",
+            r"tickets assigned to",
+            r"what tickets (?:does|is|are)",
+        ],
+    },
+    {
+        "route": "meridian_recommend",
+        "source": "handler:meridian_recommend",
+        "handler": handlers.meridian_recommend,
+        "any": [
+            "should go to",
+            "should go to whom",
+            "go to whom",
+            "who should own",
+            "who should take",
+            "who should work",
+            "who should handle",
+            "who should be assigned",
+            "recommend assignee",
+            "ticket should go",
+        ],
+        "regex": [
+            r"should .+\sgo to",
+            r"should go to",
+            r"go to whom",
+            r"who should\b",
+        ],
+    },
+    {
+        "route": "meridian_rebalance",
+        "source": "handler:meridian_rebalance",
+        "handler": handlers.meridian_rebalance,
+        "any": [
+            "another user take",
+            "someone else take",
+            "should another",
+            "take some tickets",
+            "share the tickets",
+            "redistribute tickets",
+            "too many tickets",
+        ],
+        "regex": [
+            r"should another (?:user|person)",
+            r"(?:someone else|another user) take",
+            r"take some tickets",
+        ],
+    },
+    {
+        "route": "meridian_history",
+        "source": "handler:meridian_history",
+        "handler": handlers.meridian_history,
+        "any": [
+            "user history",
+            "history and strength",
+            "history / strength",
+            "who is strong",
+            "strength on the tickets",
+            "closed the most",
+        ],
+        "regex": [
+            r"\b(?:user history|history and strength|ticket history|jira history)\b",
+            r"\bstrength\b",
+            r"closed the most",
+        ],
+    },
     {
         "route": "meridian_closed",
         "source": "handler:meridian_closed",
