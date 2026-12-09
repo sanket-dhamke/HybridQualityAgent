@@ -4,7 +4,7 @@
   --muted: #5c7086;
   --line: #e3eaf2;
   --card: #ffffff;
-  --bg: #f4f7fb;
+  --bg: #eceef2;
   --blue: #0b63ff;
   --blue-deep: #0847c4;
   --navy: #071a33;
@@ -12,7 +12,7 @@
   --shadow: 0 16px 40px rgba(7, 26, 51, 0.07);
   --radius: 24px;
   --shell: 1120px;
-  --header: 84px;
+  --header: 104px;
 }
 
 * { box-sizing: border-box; }
@@ -106,7 +106,7 @@ strong { color: var(--ink); }
   line-height: 0;
   text-decoration: none;
 }
-.brand img { height: 48px; width: auto; }
+.brand img { height: 72px; width: auto; }
 .site-nav {
   display: flex;
   align-items: center;
@@ -174,15 +174,23 @@ strong { color: var(--ink); }
 .page-hero .shell { width: min(1320px, calc(100% - 40px)); }
 .hero-wash {
   background:
-    radial-gradient(680px 340px at 92% 0%, rgba(11, 99, 255, 0.14), transparent 62%),
-    radial-gradient(480px 280px at 0% 8%, rgba(0, 186, 255, 0.12), transparent 60%),
-    linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+    radial-gradient(680px 340px at 92% 0%, rgba(11, 99, 255, 0.1), transparent 62%),
+    radial-gradient(480px 280px at 0% 8%, rgba(0, 186, 255, 0.08), transparent 60%),
+    linear-gradient(180deg, #f4f5f7 0%, var(--bg) 100%);
 }
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px;
   align-items: center;
+}
+.hero-grid-video {
+  grid-template-columns: minmax(280px, 0.7fr) minmax(0, 1.5fr);
+  gap: 32px;
+  align-items: center;
+}
+.page-hero .hero-grid-video {
+  width: min(1480px, calc(100% - 32px));
 }
 .hero-grid > :first-child {
   display: flex;
@@ -631,7 +639,8 @@ textarea { min-height: 140px; resize: vertical; }
 .video-frame video { width: 100%; border-radius: 18px; background: #000; display: block; }
 
 @media (max-width: 900px) {
-  .hero-grid, .approach-grid { grid-template-columns: 1fr; }
+  .hero-grid, .hero-grid-video, .approach-grid { grid-template-columns: 1fr; }
+  .page-hero .hero-grid-video { width: min(1480px, calc(100% - 32px)); }
   .hero-visual, .hero-visual img, .hero-visual video, .hero-visual svg, .approach-grid img { width: 100%; height: auto; }
   .hero-visual .hero-pan { height: auto; overflow: visible; background: transparent; }
   .hero-visual .hero-pan img { width: 100%; height: auto; max-width: 100%; }
@@ -681,7 +690,7 @@ textarea { min-height: 140px; resize: vertical; }
   .metric-grid, .metric-grid.five, .mini-grid, .mini-grid.three, .values, .person-grid, .principles, .cap-grid, .toc, .footer-grid, .with-icon {
     grid-template-columns: 1fr;
   }
-  .brand img { height: 40px; }
+  .brand img { height: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
