@@ -11,7 +11,7 @@ const TEAM = [
   {
     name: "David Gai",
     role: "Chief Executive Officer",
-    photo: "/media/david.png",
+    photo: "/media/david.jpg",
     href: "https://www.linkedin.com/in/davidlgai/",
     label: "David Gai on LinkedIn",
     bio: "Seasoned enterprise software executive who has scaled technology companies through multiple growth stages and led global organizations at BMC, JDA/Blue Yonder, and BEA Systems, where he was part of the executive team leading up to its acquisition by Oracle.",
@@ -19,7 +19,7 @@ const TEAM = [
   {
     name: "Eric Anderson",
     role: "Chief of Product & Technology",
-    photo: "/media/eric.png",
+    photo: "/media/eric.jpg",
     href: "https://www.linkedin.com/in/ericanderson16/",
     label: "Eric Anderson on LinkedIn",
     bio: "Technology executive and IBM Master Inventor with 30+ years building enterprise platforms, AI systems, and SaaS architectures. He led platform innovation at IBM and BMC and holds more than 50 patents across AI, automation, and platform technologies.",
@@ -27,7 +27,7 @@ const TEAM = [
   {
     name: "Mark Graham",
     role: "Chief Strategy & Operations Officer",
-    photo: "/media/mark.png",
+    photo: "/media/mark.jpg",
     href: "https://www.linkedin.com/in/markgraham-mba/",
     label: "Mark Graham on LinkedIn",
     bio: "Operations executive with deep experience transforming customer success, support, and product operations in complex enterprise software environments at Oracle, BMC, Anaplan, and DigiCert.",
@@ -35,7 +35,7 @@ const TEAM = [
   {
     name: "Happy Luther",
     role: "Chief Revenue Officer",
-    photo: "/media/happy.png",
+    photo: "/media/happy.jpg",
     href: "https://www.linkedin.com/in/saasexecutive/",
     label: "Happy Luther on LinkedIn",
     bio: "Go-to-market and customer success leader who has built and scaled global organizations at LinkedIn, Salesforce, EMC, and BEA Systems. He has led Customer Success, Professional Services, and Support teams supporting hundreds of millions in recurring revenue.",
@@ -43,7 +43,7 @@ const TEAM = [
   {
     name: "Brian Galvin",
     role: "Advisor",
-    photo: "/media/brian.png",
+    photo: "/media/brian.jpg",
     href: "https://www.linkedin.com/company/gaussiq/",
     label: "GaussIQ on LinkedIn",
     bio: "Senior finance and accounting executive who has helped enterprise software companies scale through growth and transformation. His experience includes Blue Yonder, CA Technologies, and multiple private equity-backed software businesses, where he guided operational scaling and successful exits.",
@@ -71,7 +71,7 @@ export default function AboutPage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/about-cycle.png"
+              src="/media/about-cycle.jpg"
               width={1280}
               height={720}
               alt="GaussIQ execution intelligence cycle connecting insight, validation, execution steps, and performance impact."
@@ -112,7 +112,7 @@ export default function AboutPage() {
       <section className="section band-white" id="mission">
         <div className="shell split">
           <figure className="visual">
-            <img src="/media/mission-orb.png" alt="" />
+            <img src="/media/mission-orb.jpg" alt="" />
           </figure>
           <div>
             <p className="eyebrow">Our Mission</p>

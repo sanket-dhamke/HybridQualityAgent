@@ -21,7 +21,7 @@ export default function ContactPage() {
             </p>
           </div>
           <figure className="hero-visual">
-            <img src="/media/contact-connections.png" alt="" />
+            <img src="/media/contact-connections.jpg" alt="" />
           </figure>
         </div>
       </section>

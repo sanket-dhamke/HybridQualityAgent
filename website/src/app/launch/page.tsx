@@ -39,7 +39,7 @@ export default function LaunchPage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/launch-dashboard.png"
+              src="/media/launch-dashboard.jpg"
               width={1586}
               height={928}
               alt="GaussIQ Execution Intelligence dashboard displayed on a laptop, showing customer outcomes and AI, skill, complexity, and customer intelligence"
@@ -165,10 +165,10 @@ export default function LaunchPage() {
 
       <section className="section band-white" aria-labelledby="proof-heading">
         <div className="shell split">
-          <a href="/media/case-response-plan.png">
+          <a href="/media/case-response-plan.jpg">
             <figure className="visual">
               <img
-                src="/media/case-response-plan.png"
+                src="/media/case-response-plan.jpg"
                 alt="GaussIQ case response plan with diagnostic chain, evidence-backed troubleshooting steps, and ownership timeline, using fictional demonstration data"
               />
             </figure>
