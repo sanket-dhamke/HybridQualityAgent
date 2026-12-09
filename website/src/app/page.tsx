@@ -17,7 +17,7 @@ export default function HomePage() {
       </aside>
 
       <section className="page-hero hero-wash">
-        <div className="shell hero-grid">
+        <div className="shell hero-grid hero-grid-video">
           <div className="hero-copy">
             <h1>
               Execution Intelligence
