@@ -623,6 +623,14 @@ input, select, textarea {
 }
 textarea { min-height: 140px; resize: vertical; }
 .form-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.form-confirm {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #e7f0ff;
+  color: var(--ink);
+  font-weight: 600;
+}
 .note { display: flex; gap: 10px; align-items: flex-start; color: var(--ink-soft); margin: 0; font-size: 14px; }
 .note svg { width: 22px; height: 24px; flex: none; stroke: var(--blue); fill: none; stroke-width: 2; }
 .info-row { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); }
