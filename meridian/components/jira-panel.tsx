@@ -26,26 +26,55 @@ function bytes(size: number): string {
   return `${Math.round(size / 102.4) / 10} KB`
 }
 
-export function useJiraAssignees(): Record<string, string | null> {
-  const [assignees, setAssignees] = useState<Record<string, string | null>>({})
+export type JiraQueue =
+  | { loading: true; connected: false }
+  | { loading: false; connected: false; reason: string }
+  | {
+      loading: false
+      connected: true
+      site: string
+      account: string
+      projectKey: string
+      open: JiraLink[]
+      closed: JiraLink[]
+      issues: JiraLink[]
+    }
+
+export function useJiraQueue(): JiraQueue {
+  const [queue, setQueue] = useState<JiraQueue>({ loading: true, connected: false })
   useEffect(() => {
     let stop = false
     async function load() {
       try {
         const response = await fetch("/api/jira", { cache: "no-store" })
-        const body = (await response.json()) as Status
-        if (stop || !body.connected) return
-        const next: Record<string, string | null> = {}
-        for (const issue of body.issues) {
-          next[issue.caseId] = issue.assignee
-            ? `Jira assignee ${issue.assignee}`
-            : issue.reporter
-              ? `Opened in Jira by ${issue.reporter}`
-              : null
+        const body = (await response.json()) as Status & { error?: string }
+        if (stop) return
+        if (!response.ok || !body.connected) {
+          setQueue({
+            loading: false,
+            connected: false,
+            reason: body.connected === false ? body.reason : (body.error ?? "Jira could not be reached."),
+          })
+          return
         }
-        setAssignees(next)
+        setQueue({
+          loading: false,
+          connected: true,
+          site: body.site,
+          account: body.account,
+          projectKey: body.projectKey,
+          issues: body.issues,
+          open: body.issues.filter((issue) => !issue.done),
+          closed: body.issues.filter((issue) => issue.done),
+        })
       } catch {
-        // The sample queue stays readable when Jira is quiet.
+        if (!stop) {
+          setQueue({
+            loading: false,
+            connected: false,
+            reason: "Jira could not be reached.",
+          })
+        }
       }
     }
     load()
@@ -55,7 +84,21 @@ export function useJiraAssignees(): Record<string, string | null> {
       window.clearInterval(timer)
     }
   }, [])
-  return assignees
+  return queue
+}
+
+export function useJiraAssignees(): Record<string, string | null> {
+  const queue = useJiraQueue()
+  if (!queue.connected) return {}
+  const next: Record<string, string | null> = {}
+  for (const issue of queue.issues) {
+    next[issue.caseId] = issue.assignee
+      ? `Jira assignee ${issue.assignee}`
+      : issue.reporter
+        ? `Opened in Jira by ${issue.reporter}`
+        : null
+  }
+  return next
 }
 
 export function JiraConnect() {
@@ -140,25 +183,29 @@ export function JiraConnect() {
         <div className="space-y-3 text-sm">
           <p className="text-muted-foreground">
             Connected as {status.account} on {status.site}. Project {status.projectKey}.{" "}
-            {status.issues.length} linked {status.issues.length === 1 ? "ticket" : "tickets"}.
+            {status.issues.filter((issue) => !issue.done).length} open,{" "}
+            {status.issues.filter((issue) => issue.done).length} closed.
           </p>
           {status.issues.length > 0 ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {status.issues.map((issue) => (
-                <li key={issue.key}>
+                <li key={issue.key} className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2">
                   <a href={issue.url} className="font-medium text-primary hover:underline" target="_blank" rel="noreferrer">
-                    {issue.caseId} · {issue.key}
+                    {issue.key}
+                    {issue.caseId !== issue.key ? ` · ${issue.caseId}` : ""}
                   </a>
+                  <span className="mt-0.5 block text-sm leading-5">{issue.summary}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {issue.assignee ? `Assigned to ${issue.assignee}` : "Unassigned"}
-                    {issue.reporter ? ` · Opened by ${issue.reporter}` : ""} · {issue.status}
+                    {issue.status}
+                    {issue.assignee ? ` · ${issue.assignee}` : " · Unassigned"}
+                    {issue.reporter ? ` · Opened by ${issue.reporter}` : ""}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-muted-foreground">
-              No Helios tickets are in this project yet. Create them, then open a case. Comments and files you add in Jira show on that case within about 15 seconds.
+              No tickets are in this Jira project yet. Create the Helios sample tickets, or open issues in Jira — they appear on the desk within about 15 seconds.
             </p>
           )}
           {seed ? (

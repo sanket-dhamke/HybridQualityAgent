@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 
 const links = [
   { href: "/", label: "Desk", hint: "Start here. Today’s queue.", icon: Compass },
-  { href: "/guide", label: "How it works", hint: "The tour, click by click.", icon: BookOpen },
+  { href: "/guide", label: "How it works", hint: "Four steps. Then the desk.", icon: BookOpen },
   { href: "/cases", label: "Cases", hint: "Open work and closed work.", icon: Inbox },
   { href: "/skills", label: "Skills", hint: "Who can do the work.", icon: Users },
   { href: "/insights", label: "Insights", hint: "What the team should change.", icon: Waypoints },

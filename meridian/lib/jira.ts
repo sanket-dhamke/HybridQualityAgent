@@ -17,8 +17,10 @@ export type JiraLink = {
   key: string
   url: string
   status: string
+  summary: string
   assignee: string | null
   reporter: string | null
+  done: boolean
 }
 
 export type JiraComment = {
@@ -55,7 +57,7 @@ type JiraIssue = {
   key: string
   fields?: {
     summary?: string
-    status?: { name?: string }
+    status?: { name?: string; statusCategory?: { key?: string; name?: string } }
     assignee?: { displayName?: string } | null
     reporter?: { displayName?: string } | null
     labels?: string[]
@@ -172,6 +174,26 @@ function issueUrl(config: JiraConfig, key: string): string {
   return `${config.baseUrl}/browse/${key}`
 }
 
+function issueIsDone(issue: JiraIssue): boolean {
+  const category = issue.fields?.status?.statusCategory?.key?.toLowerCase()
+  if (category) return category === "done"
+  const name = issue.fields?.status?.name?.toLowerCase() ?? ""
+  return name.includes("done") || name.includes("closed") || name.includes("resolved")
+}
+
+function toLink(config: JiraConfig, issue: JiraIssue, caseId?: string): JiraLink {
+  return {
+    caseId: caseId ?? caseIdFromLabels(issue.fields?.labels) ?? issue.key,
+    key: issue.key,
+    url: issueUrl(config, issue.key),
+    status: issue.fields?.status?.name ?? "Unknown",
+    summary: issue.fields?.summary?.trim() || issue.key,
+    assignee: personName(issue.fields?.assignee),
+    reporter: personName(issue.fields?.reporter),
+    done: issueIsDone(issue),
+  }
+}
+
 export async function jiraStatus(): Promise<
   | { connected: false; reason: string }
   | {
@@ -195,31 +217,19 @@ export async function jiraStatus(): Promise<
   try {
     issues = await searchIssues(
       config,
-      `project = ${config.projectKey} AND labels = meridian ORDER BY created DESC`,
+      `project = ${config.projectKey} ORDER BY statusCategory ASC, updated DESC`,
     )
   } catch (error) {
     if (error instanceof JiraError && error.status === 400) issues = []
     else throw error
   }
+  const links = issues.map((issue) => toLink(config, issue))
   return {
     connected: true,
     site: config.baseUrl,
     account: account.displayName,
     projectKey: config.projectKey,
-    issues: issues.flatMap((issue) => {
-      const caseId = caseIdFromLabels(issue.fields?.labels)
-      if (!caseId) return []
-      return [
-        {
-          caseId,
-          key: issue.key,
-          url: issueUrl(config, issue.key),
-          status: issue.fields?.status?.name ?? "Unknown",
-          assignee: personName(issue.fields?.assignee),
-          reporter: personName(issue.fields?.reporter),
-        },
-      ]
-    }),
+    issues: [...links.filter((issue) => !issue.done), ...links.filter((issue) => issue.done)],
   }
 }
 
@@ -346,14 +356,7 @@ export async function seedHeliosQueue(): Promise<{ created: JiraLink[]; existing
     )
     const already = found[0]
     if (already) {
-      existing.push({
-        caseId: item.id,
-        key: already.key,
-        url: issueUrl(config, already.key),
-        status: already.fields?.status?.name ?? "Unknown",
-        assignee: personName(already.fields?.assignee),
-        reporter: personName(already.fields?.reporter),
-      })
+      existing.push(toLink(config, already, item.id))
       continue
     }
     const key = await createIssue(config, item.id)
@@ -375,8 +378,10 @@ export async function seedHeliosQueue(): Promise<{ created: JiraLink[]; existing
       key,
       url: issueUrl(config, key),
       status: "To Do",
+      summary: item.title,
       assignee: null,
       reporter: null,
+      done: false,
     })
   }
   return { created, existing }
