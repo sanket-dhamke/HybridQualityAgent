@@ -16,7 +16,7 @@ export default function HomePage() {
         </div>
       </aside>
 
-      <section className="page-hero hero-wash">
+      <section className="page-hero hero-wash hero-room">
         <div className="shell hero-grid hero-grid-video">
           <div className="hero-copy">
             <h1>

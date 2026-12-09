@@ -27,8 +27,10 @@ export default function ContactPage() {
       </section>
 
       <section className="section">
-        <div className="shell panel split">
-          <DarkIcon src="/media/blue-conversation-icon.png" alt="Conversation icon" />
+        <div className="shell panel conversation">
+          <div className="conversation-art">
+            <img src="/media/blue-conversation-icon.png" alt="Two people in conversation" />
+          </div>
           <div>
             <h2>Conversations, not sales pitches.</h2>
             <p>
