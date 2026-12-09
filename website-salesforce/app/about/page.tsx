@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HeroSplit } from "@/components/hero-split";
-import { AboutScene } from "@/components/scenes";
+import { StoryArt } from "@/components/diagrams";
 
 export const metadata: Metadata = { title: "About" };
 
@@ -51,33 +50,26 @@ const TEAM = [
 export default function AboutPage() {
   return (
     <>
-      <section className="hero">
-        <div className="shell">
-          <HeroSplit
-            copy={
-              <>
-                <p className="kicker">About GaussIQ</p>
-                <h1>We’ve lived the problem.</h1>
-                <p className="deck">Workflow improves. Execution still breaks.</p>
-                <p className="body">
-                  Across decades of building and scaling enterprise support, the same gap showed up everywhere. GaussIQ exists to bring execution intelligence to every support decision.
-                </p>
-                <div className="actions">
-                  <Link className="pill" href="#team">Meet the team</Link>
-                  <Link className="pill-ghost" href="/product">See the product</Link>
-                </div>
-              </>
-            }
-            scene={<AboutScene />}
-          />
+      <section className="story">
+        <h1>We’ve lived the problem. <span className="accent">Execution still breaks.</span></h1>
+        <p className="lede">
+          Across decades of building and scaling enterprise support, the same gap showed up everywhere. Organizations invested in tools, dashboards, knowledge bases, and AI. Work was still misrouted. Escalations piled up. Engineers searched instead of solved.
+        </p>
+        <p className="lede">
+          We spent our careers in enterprise support. It was essential to customers and the business, and too often treated as a cost center. Every case holds evidence about products, customers, expertise, and what it takes to solve a problem. GaussIQ connects that evidence so organizations can decide the best way to resolve an issue before work begins.
+        </p>
+        <div className="hero-actions">
+          <Link className="pill-green" href="#team">Meet the team</Link>
+          <Link className="pill-line" href="/product" style={{ border: "1.5px solid #071a4a" }}>See the product</Link>
+        </div>
+        <div className="story-art">
+          <StoryArt />
         </div>
       </section>
 
-      <section className="band band-gray" id="mission">
+      <section className="band band-pale" id="mission">
         <div className="shell">
-          <p className="kicker">Our mission</p>
-          <h2>The intelligence layer enterprise support is missing.</h2>
-          <p className="intro">Better execution decisions lead to better outcomes for customers, teams, and the business.</p>
+          <h2 className="band-title" style={{ fontSize: "clamp(2rem, 3vw, 2.8rem)" }}>The intelligence layer enterprise support is missing.</h2>
           <div className="grid4">
             <article className="tile"><h3>Identify what matters</h3><p>Surface the work that changes the outcome.</p></article>
             <article className="tile"><h3>Align the right skills</h3><p>Match the case to demonstrated capability.</p></article>
@@ -87,24 +79,9 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="band" id="story">
-        <div className="shell" style={{ maxWidth: 860 }}>
-          <p className="kicker">Founding story</p>
-          <p className="quote">
-            Support created value. Too much of its intelligence went unused.
-          </p>
-          <p className="intro">
-            We spent our careers in enterprise support. It was essential to customers and the business, and too often treated as a cost center. Every case holds evidence about products, customers, expertise, and what it takes to solve a problem. That knowledge is scattered, and too much of it is lost to the next engineer.
-          </p>
-          <p className="intro">
-            GaussIQ connects cases, knowledge, skills, and operational experience so organizations can decide the best way to resolve an issue. It makes people more effective, shows where AI agents and automation help, and gives leaders a clearer view of teams, operations, and investment.
-          </p>
-        </div>
-      </section>
-
-      <section className="band band-gray" id="team">
+      <section className="band" id="team">
         <div className="shell">
-          <h2>Operators. Builders. Problem solvers.</h2>
+          <h2 className="band-title" style={{ fontSize: "clamp(2rem, 3vw, 2.8rem)" }}>Operators. Builders. Problem solvers.</h2>
           <div className="people">
             {TEAM.map((person) => (
               <article className="person" key={person.name}>
@@ -117,16 +94,6 @@ export default function AboutPage() {
                 </div>
               </article>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="cta-band">
-        <div className="shell">
-          <h2>A focused, senior team. One mission.</h2>
-          <p>We work with a select group of design partners and early customers to co-create, learn fast, and deliver measurable impact.</p>
-          <div className="actions">
-            <Link className="pill pill-white" href="/early-adoption">Early adoption</Link>
           </div>
         </div>
       </section>
