@@ -39,7 +39,7 @@ export default function HomePage() {
           </div>
           <figure className="hero-visual">
             <img
-              src="/media/home-overview.png"
+              src="/media/home-overview.jpg"
               width={1280}
               height={720}
               alt="GaussIQ connects enterprise support signals to help teams resolve cases and improve support operations."
