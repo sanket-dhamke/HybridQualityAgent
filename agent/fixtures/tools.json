@@ -124,7 +124,7 @@
     },
     {
       "id": "meridian_jira",
-      "needs": "live Meridian GET /api/jira (optional local desk)",
+      "needs": "live Meridian GET /api/jira (hosted product, MERIDIAN_BASE_URL override)",
       "gms": false,
       "returns": "Live ticket assignee, reporter, status, queue — personal Meridian lab, not affiliated with GaussIQ, dummy tenant. No Jira tokens in git. Not Splunk/Datadog."
     }

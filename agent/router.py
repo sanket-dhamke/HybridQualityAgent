@@ -717,7 +717,7 @@ def annotate_source(result: dict[str, Any]) -> dict[str, Any]:
     elif route_name == "run_suite" or source.startswith("handler:run_suite"):
         kind, label = "suite", "Suite catalog · pytest markers"
     elif route_name.startswith("meridian_") or source.startswith("handler:meridian"):
-        kind, label = "handler", "Handler · live Meridian desk"
+        kind, label = "handler", "Live Meridian product"
     elif source.startswith("fallback") or route_name == "fallback":
         kind, label = "fallback", "Fallback · no match"
     else:
