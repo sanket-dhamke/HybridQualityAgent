@@ -26,11 +26,16 @@ When the personal Meridian lab is running locally, keyword / regex rules answer 
 
 Meridian already refreshes from Jira about every 15 seconds. If you create, update, or close a ticket in Jira and then ask the agent, the answer is whatever those two APIs return at that moment:
 
-- who is assigned / assignee
+- who is assigned / assignee (including Unassigned)
+- how many cases are open
 - who opened / reporter
 - current Jira status (open vs closed)
 - list live / open / closed tickets
 - who closed / resolved
+- ticket X should go to whom (live history only, not a GaussIQ clone)
+- Sanket Dhamke assigned to which tickets
+- should another user take some tickets
+- user history / strength from the live queue
 
 Base URL is `MERIDIAN_BASE_URL`, default `http://127.0.0.1:3847`. If the desk is down, the agent says it is **not reachable** and does **not** fake sample desk data as live.
 

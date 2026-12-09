@@ -386,3 +386,124 @@ def test_no_splunk_or_datadog_connector() -> None:
     text = Path(meridian.__file__).read_text(encoding="utf-8").lower()
     assert "splunk" not in text
     assert "datadog" not in text
+
+
+def _scrum_live() -> tuple[dict, dict]:
+    issues = []
+    cases = {}
+    for n in range(1, 13):
+        key = f"SCRUM-{n}"
+        case_id = f"CS-{4300 + n}"
+        assigned = "Sanket Dhamke" if n == 12 else None
+        status = "Done" if n == 11 else "To Do"
+        issues.append(
+            {
+                "caseId": case_id,
+                "key": key,
+                "url": f"https://example.invalid/browse/{key}",
+                "status": status,
+                "assignee": assigned,
+                "reporter": "Sanket Dhamke",
+            }
+        )
+        cases[case_id] = {
+            "connected": True,
+            "linked": True,
+            "key": key,
+            "url": f"https://example.invalid/browse/{key}",
+            "status": status,
+            "assignee": assigned,
+            "reporter": "Sanket Dhamke",
+            "summary": f"Live item {key}",
+            "comments": [],
+            "files": [],
+            "knowledge": [],
+            "telemetry": [],
+        }
+    return {"connected": True, "projectKey": "SCRUM", "issues": issues}, cases
+
+
+def test_extracts_scrum_ticket_keys() -> None:
+    assert meridian.extract_ticket_ref("Who should SCRUM-1 go to?") == "SCRUM-1"
+    assert meridian.extract_ticket_ref("status of scrum-12") == "SCRUM-12"
+
+
+def test_how_many_cases_open_on_scrum_queue(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    calls = _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("How many cases are open?")
+    assert result["route"] == "meridian_open_count"
+    _assert_dual_fetch(calls)
+    assert "/api/jira/case/SCRUM-1" in calls or "/api/jira/case/CS-4301" in calls
+    assert result["metrics"]["open"] == 11
+    assert result["metrics"]["unassigned"] == 10
+    assert "11 open cases" in result["answer"]
+    assert "Unassigned" in result["answer"]
+    assert LAB_NOTE in result["answer"]
+
+
+def test_scrum_assignee_roster_unassigned(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("Who is assigned?")
+    assert result["route"] == "meridian_assignee"
+    assert "Unassigned" in result["answer"]
+    assert "SCRUM-1" in result["answer"]
+    assert "Sanket Dhamke" in result["answer"]
+    assert "SCRUM-12" in result["answer"]
+
+
+def test_sanket_assigned_to_which_tickets(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    calls = _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("Sanket Dhamke assigned to which tickets?")
+    assert result["route"] == "meridian_person_tickets"
+    _assert_dual_fetch(calls)
+    assert result["metrics"]["person"] == "Sanket Dhamke"
+    assert result["metrics"]["assigned"] == ["CS-4312 (SCRUM-12)"]
+    assert "SCRUM-12" in result["answer"]
+    assert "Assigned open" in result["answer"]
+    assert "Reporter on" in result["answer"]
+
+
+def test_ticket_should_go_to_whom_uses_live_people_only(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    calls = _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("Who should SCRUM-1 go to?")
+    assert result["route"] == "meridian_recommend"
+    _assert_dual_fetch(calls)
+    assert "SCRUM-1" in result["answer"]
+    assert "Sanket Dhamke" in result["answer"]
+    assert "GaussIQ clone" not in result["answer"] or "not a GaussIQ clone" in result["answer"]
+    assert result["metrics"]["recommend"] == "Sanket Dhamke"
+    assert "Alice Chen" not in result["answer"]
+
+
+def test_should_another_user_take_tickets_when_only_sanket(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("Should another user take some tickets?")
+    assert result["route"] == "meridian_rebalance"
+    assert result["metrics"]["rebalance"] is False
+    assert "no other live jira user" in result["answer"].lower()
+    assert "Unassigned open: 10" in result["answer"]
+
+
+def test_user_history_and_strength(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    calls = _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("What is Sanket Dhamke's history and strength?")
+    assert result["route"] == "meridian_history"
+    _assert_dual_fetch(calls)
+    assert "Sanket Dhamke" in result["answer"]
+    assert "not a GaussIQ clone" in result["answer"]
+    assert "assigned open 1" in result["answer"]
+    assert "GET /api/jira" in result["answer"]
+
+
+def test_how_many_open_tickets_is_count_not_list(monkeypatch) -> None:
+    queue, cases = _scrum_live()
+    _install_live(monkeypatch, queue=queue, cases=cases)
+    result = route("How many open tickets?")
+    assert result["route"] == "meridian_open_count"
+    assert result["metrics"]["open"] == 11

@@ -267,7 +267,7 @@
     "path": "/api/jira",
     "summary": "Personal Meridian lab queue (not affiliated with GaussIQ, dummy tenant). Returns live issue links: caseId, key, url, status, assignee, reporter. Base URL MERIDIAN_BASE_URL default http://127.0.0.1:3847. No Jira tokens in this repo. Not Splunk or Datadog.",
     "citation": "meridian.md#personal-meridian-lab-live-desk",
-    "keywords": ["list live tickets", "live tickets", "jira queue", "open jira tickets", "closed tickets", "list open tickets"]
+    "keywords": ["list live tickets", "live tickets", "jira queue", "open jira tickets", "closed tickets", "list open tickets", "how many cases open", "how many open tickets"]
   },
   {
     "id": "rest.meridian.jiraCase",
@@ -276,6 +276,6 @@
     "path": "/api/jira/case/{id}",
     "summary": "One live ticket on the personal Meridian desk. Every ticket question also hits GET /api/jira with no cache, then hydrates each case id. Fields: connected, linked, key, url, status, assignee, reporter, summary, comments, files, knowledge, telemetry. Dummy tenant, not affiliated with GaussIQ.",
     "citation": "meridian.md#personal-meridian-lab-live-desk",
-    "keywords": ["who is assigned", "assignee of this", "who opened", "jira reporter", "current jira status", "ticket status", "who closed", "who resolved"]
+    "keywords": ["who is assigned", "assignee of this", "who opened", "jira reporter", "current jira status", "ticket status", "who closed", "who resolved", "should go to", "assigned to which", "history", "strength", "another user take"]
   }
 ]
