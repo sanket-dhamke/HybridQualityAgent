@@ -13,10 +13,8 @@ export default function ProductPage() {
         <div className="shell media-grid">
           <div>
             <p className="eyebrow">Product</p>
-            <h2>Turn every support case into a better execution decision.</h2>
-            <p>
-              Engineers get evidence for the case in front of them. Leaders see where execution is breaking down. The intelligence improves as outcomes are validated.
-            </p>
+            <h2>Every case. A better decision.</h2>
+            <p>Engineers get the evidence for the case in front of them. Leaders see where execution breaks. Outcomes make the next decision sharper.</p>
             <Link className="pill-white" href="/contact?topic=demo">Request a demo</Link>
           </div>
           <div className="media-panel">

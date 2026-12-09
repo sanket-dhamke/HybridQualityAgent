@@ -52,12 +52,8 @@ export default function AboutPage() {
     <>
       <section className="story">
         <h1>We’ve lived the problem. <span className="accent">Execution still breaks.</span></h1>
-        <p className="lede">
-          Across decades of building and scaling enterprise support, the same gap showed up everywhere. Organizations invested in tools, dashboards, knowledge bases, and AI. Work was still misrouted. Escalations piled up. Engineers searched instead of solved.
-        </p>
-        <p className="lede">
-          We spent our careers in enterprise support. It was essential to customers and the business, and too often treated as a cost center. Every case holds evidence about products, customers, expertise, and what it takes to solve a problem. GaussIQ connects that evidence so organizations can decide the best way to resolve an issue before work begins.
-        </p>
+        <p className="lede">Tools improved. Execution still broke. Work was misrouted. Escalations piled up. Engineers searched instead of solved.</p>
+        <p className="lede">Every case holds evidence. Products. Customers. Expertise. What it took to solve the problem. GaussIQ connects that evidence, so the next decision happens before the work begins.</p>
         <div className="hero-actions">
           <Link className="pill-green" href="#team">Meet the team</Link>
           <Link className="pill-line" href="/product" style={{ border: "1.5px solid #071a4a" }}>See the product</Link>

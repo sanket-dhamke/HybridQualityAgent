@@ -7,8 +7,8 @@ const CARDS = [
   {
     id: "plans",
     name: "Response plans",
-    title: "Start every case with an evidence-backed path.",
-    text: "GaussIQ brings together prior cases, knowledge, documents, and conversations to name the likely root cause, the next actions, and the evidence.",
+    title: "A path. Before the work.",
+    text: "Prior cases. Knowledge. Documents. Conversations. One likely cause, the next actions, and the evidence.",
     href: "/product#response-plans",
     cta: "See response plans",
     kind: "diamond" as const,
@@ -18,8 +18,8 @@ const CARDS = [
   {
     id: "insights",
     name: "Execution insights",
-    title: "See what to change first.",
-    text: "Each insight carries the evidence, the rationale, the recommended actions, the projected benefit, and the confidence leaders need to decide.",
+    title: "What to change first.",
+    text: "Evidence. Rationale. Recommended actions. Projected benefit. The confidence to decide.",
     href: "/product#insights",
     cta: "See insights",
     kind: "rings" as const,
@@ -29,8 +29,8 @@ const CARDS = [
   {
     id: "skills",
     name: "Skills intelligence",
-    title: "A living map of demonstrated skill.",
-    text: "GaussIQ infers proficiency and recency from the work people actually perform. Human approval governs inferred skills and automation decisions.",
+    title: "Skill, shown by the work.",
+    text: "Proficiency and recency, inferred from real work. People approve inferred skills and automation.",
     href: "/product#skills",
     cta: "See skills",
     kind: "nodes" as const,
@@ -40,8 +40,8 @@ const CARDS = [
   {
     id: "adopt",
     name: "Early adoption",
-    title: "One priority, measured on your data.",
-    text: "Begin with a focused operational priority, validate results using your own data, and build a measurable path to broader adoption.",
+    title: "One priority. Your data.",
+    text: "Start with one operational priority. Measure it on your own data. Then widen the rollout.",
     href: "/early-adoption",
     cta: "Explore early adoption",
     kind: "path" as const,
@@ -90,17 +90,13 @@ export default function HomePage() {
       <section className="platform">
         <div className="shell">
           <div className="center-copy">
-            <h2>Better decisions <span className="accent">before the work begins.</span></h2>
-            <p>
-              GaussIQ is the execution intelligence layer that determines the best way to resolve any issue across people, AI agents, knowledge, and automation.
-            </p>
+            <h2>The decision. <span className="accent">Before the work.</span></h2>
+            <p>People. Agents. Knowledge. Automation. One way to resolve the issue.</p>
           </div>
           <article className="blue-card">
             <div>
-              <h3>It runs on the systems you already have.</h3>
-              <p>
-                Ticketing, knowledge, CRM, telemetry, and work history stay where they are. GaussIQ recommends the path, the person, and the evidence before work begins.
-              </p>
+              <h3>Your systems stay. The decision gets sharper.</h3>
+              <p>Ticketing. Knowledge. CRM. Telemetry. Work history. GaussIQ recommends the path, the person, and the evidence.</p>
               <Link className="pill-white" href="/product">See the product</Link>
             </div>
             <div>
@@ -150,6 +146,27 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="who">
+        <div className="shell who-grid">
+          <article className="who-card who-navy">
+            <div>
+              <p className="eyebrow" style={{ color: "#6ef0d4" }}>For support leaders</p>
+              <h3>See the risk. Act on the evidence.</h3>
+              <p>The highest-priority execution risks. Recommendations with a reason. The business impact of the decision.</p>
+            </div>
+            <Link className="pill-white" href="/product#insights">Explore leadership</Link>
+          </article>
+          <article className="who-card who-mint">
+            <div>
+              <p className="eyebrow">For support engineers</p>
+              <h3>Stay in the workflow. Resolve with the path.</h3>
+              <p>Next-best action. The knowledge that already worked. The skill the case actually needs.</p>
+            </div>
+            <Link className="pill-green" href="/product#response-plans">See the engineer view</Link>
+          </article>
+        </div>
+      </section>
+
       <section className="stats">
         <div className="shell">
           <h2>Published ranges. Results vary.</h2>
@@ -180,9 +197,7 @@ export default function HomePage() {
           <div>
             <p className="eyebrow">Release 1.0</p>
             <h2>Now generally available.</h2>
-            <p>
-              GaussIQ connects cases, knowledge, skills, people, and outcomes to recommend the best way to execute every case before work begins.
-            </p>
+            <p>Cases. Knowledge. Skills. People. Outcomes. The best way to execute the case, before the work begins.</p>
             <Link className="pill-white" href="/launch">Watch the film</Link>
           </div>
           <div className="media-panel">
@@ -195,6 +210,13 @@ export default function HomePage() {
           <p>Connects the systems you already use</p>
           <div className="system-pills">
             {SYSTEMS.map((name) => <span key={name}>{name}</span>)}
+          </div>
+          <div className="momentum">
+            <article><strong>In the work</strong>Active engagement on strategic support priorities.</article>
+            <article><strong>Moving forward</strong>More organizations progressing toward deployment.</article>
+            <article><strong>In real environments</strong>Measurable outcomes being validated.</article>
+            <article><strong>Across divisions</strong>Commercial expansion already identified.</article>
+            <article><strong>With the leaders</strong>Built in partnership with support leaders.</article>
           </div>
         </div>
       </section>
