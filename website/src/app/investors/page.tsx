@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { InvestorDiagram } from "@/components/InvestorDiagram";
 import { Arrow } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ export default function InvestorsPage() {
             </div>
           </div>
           <figure className="hero-visual">
-            <img src="/media/execution-gap.png" alt="Execution gap visualization" />
+            <InvestorDiagram />
           </figure>
         </div>
       </section>

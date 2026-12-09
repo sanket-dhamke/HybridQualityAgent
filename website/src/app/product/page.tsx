@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DashboardPan } from "@/components/DashboardPan";
 import { Arrow } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -34,15 +35,13 @@ export default function ProductPage() {
               </a>
             </div>
           </div>
-          <figure className="hero-visual">
-            <a href="/media/product-dashboard.jpg">
-              <img
-                src="/media/product-dashboard.jpg"
-                width={1755}
-                height={896}
-                alt="Actual GaussIQ Execution Intelligence Overview showing customer outcome performance and four intelligence cards: AI Execution Intelligence, Skill Intelligence Layer, Complexity Intelligence, and Customer Intelligence."
-              />
-            </a>
+          <figure className="hero-visual hero-visual-pan">
+            <DashboardPan
+              src="/media/product-dashboard.jpg"
+              width={1400}
+              height={715}
+              alt="Actual GaussIQ Execution Intelligence Overview showing customer outcome performance and four intelligence cards: AI Execution Intelligence, Skill Intelligence Layer, Complexity Intelligence, and Customer Intelligence."
+            />
             <figcaption>
               <a href="/media/product-dashboard.jpg">
                 View full dashboard <span aria-hidden="true">↗</span>
