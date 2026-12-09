@@ -1,9 +1,11 @@
-"""Live Meridian ticket routes — HTTP is always mocked, never cached."""
+"""Live Meridian ticket routes — mocked HTTP plus no-cache GETs to the hosted product."""
 
 from __future__ import annotations
 
+import io
 import urllib.error
 import urllib.parse
+from email.message import EmailMessage
 
 import pytest
 
@@ -136,7 +138,7 @@ def test_assignee_hits_queue_and_case(monkeypatch) -> None:
     calls = _install_live(monkeypatch)
     result = route("Who is assigned to CS-4391?")
     assert result["route"] == "meridian_assignee"
-    assert result["source_label"] == "Handler · live Meridian desk"
+    assert result["source_label"] == "Live Meridian product"
     _assert_dual_fetch(calls)
     assert "/api/jira/case/CS-4391" in calls
     assert "Alice Chen" in result["answer"]
@@ -268,6 +270,7 @@ def test_second_question_refetches_updated_assignee(monkeypatch) -> None:
 
 
 def test_desk_down_is_not_reachable_and_not_sample(monkeypatch) -> None:
+    monkeypatch.delenv("MERIDIAN_BASE_URL", raising=False)
     _install_live(
         monkeypatch,
         queue=meridian.MeridianUnavailable(meridian.desk_down_message()),
@@ -276,7 +279,7 @@ def test_desk_down_is_not_reachable_and_not_sample(monkeypatch) -> None:
     assert result["metrics"]["ok"] is False
     assert result["metrics"]["error"] == "desk_down"
     assert "not reachable" in result["answer"]
-    assert "127.0.0.1:3847" in result["answer"]
+    assert "meridian-4b89.apps.grok.bot" in result["answer"]
     assert "sample desk data" in result["answer"]
     assert "Alice Chen" not in result["answer"]
     assert "CS-4391" not in result["answer"]
@@ -345,6 +348,61 @@ def test_connected_false_does_not_invent_live_tickets(monkeypatch) -> None:
     assert "Jira is not connected" in result["answer"]
     assert "Alice Chen" not in result["answer"]
     assert result["metrics"]["connected"] is False
+
+
+def test_default_base_url_is_hosted_product(monkeypatch) -> None:
+    monkeypatch.delenv("MERIDIAN_BASE_URL", raising=False)
+    assert meridian.DEFAULT_BASE_URL == "https://meridian-4b89.apps.grok.bot"
+    assert meridian.base_url() == "https://meridian-4b89.apps.grok.bot"
+
+
+def test_fetch_json_401_visitor_gate_is_disconnected_not_down(monkeypatch) -> None:
+    class FakeError(urllib.error.HTTPError):
+        def __init__(self, url: str):
+            headers = EmailMessage()
+            headers["Content-Type"] = "application/json"
+            body = io.BytesIO(b'{"error":"unauthorized","reason":"missing_header"}')
+            super().__init__(url, 401, "Unauthorized", headers, body)
+
+    def boom(request, timeout=0):
+        raise FakeError(request.get_full_url())
+
+    monkeypatch.setattr(meridian.urllib.request, "urlopen", boom)
+    payload = meridian.fetch_json("/api/jira")
+    assert payload["connected"] is False
+    assert payload["error"] == "unauthorized"
+    assert payload["reason"] == "missing_header"
+    assert payload["status_code"] == 401
+
+
+def test_hosted_401_answers_without_sample_tickets(monkeypatch) -> None:
+    _install_live(
+        monkeypatch,
+        queue={
+            "connected": False,
+            "error": "unauthorized",
+            "reason": "missing_header",
+            "status_code": 401,
+        },
+        cases={},
+    )
+    result = route("List live tickets")
+    assert result["metrics"]["ok"] is True
+    assert result["metrics"]["connected"] is False
+    assert result["metrics"]["reason"] == "missing_header"
+    assert "hosted Meridian product is reachable" in result["answer"]
+    assert "not connected" in result["answer"].lower()
+    assert "sample desk data" in result["answer"]
+    assert "Ruled out:" in result["answer"]
+    assert "Not the cause:" in result["answer"]
+    assert "missing_header" not in result["answer"]
+    assert "handler:meridian" not in result["answer"]
+    assert "Alice Chen" not in result["answer"]
+    assert "CS-4390" not in result["answer"]
+    assert "etcd" not in result["answer"].lower()
+    assert LAB_NOTE in result["answer"]
+    assert "meridian-4b89.apps.grok.bot" in result["caveat"]
+    assert any(item.endswith("/api/jira") for item in result["tools"])
 
 
 def test_app_status_is_not_stolen_by_jira_status() -> None:
@@ -507,3 +565,90 @@ def test_how_many_open_tickets_is_count_not_list(monkeypatch) -> None:
     result = route("How many open tickets?")
     assert result["route"] == "meridian_open_count"
     assert result["metrics"]["open"] == 11
+
+
+LIVE_HOST = "https://meridian-4b89.apps.grok.bot"
+_SAMPLE_TITLES = ("etcd disk", "certificate rotation", "Okta users stuck")
+
+
+def _assert_not_sample_desk(answer: str) -> None:
+    lowered = answer.lower()
+    assert "alice chen" not in lowered
+    assert "bob singh" not in lowered
+    for title in _SAMPLE_TITLES:
+        assert title.lower() not in lowered
+    assert "handler:meridian" not in lowered
+    assert LAB_NOTE in answer
+
+
+@pytest.fixture
+def use_hosted_default(monkeypatch) -> None:
+    monkeypatch.delenv("MERIDIAN_BASE_URL", raising=False)
+
+
+def test_live_hosted_jira_queue_no_cache(use_hosted_default) -> None:
+    payload = meridian.fetch_json("/api/jira")
+    assert isinstance(payload, dict)
+    assert meridian.base_url() == LIVE_HOST
+    if payload.get("connected") is True:
+        issues = payload.get("issues") or []
+        assert isinstance(issues, list)
+        keys = [str(row.get("key") or "") for row in issues if isinstance(row, dict)]
+        assert all(key == "" or "-" in key for key in keys)
+    else:
+        assert payload.get("connected") is False
+        reason = str(payload.get("reason") or "")
+        error = str(payload.get("error") or "")
+        assert reason or error or payload.get("status_code") == 401
+
+
+def test_live_hosted_jira_case_no_cache(use_hosted_default) -> None:
+    payload = meridian.fetch_json("/api/jira/case/CS-4391")
+    assert isinstance(payload, dict)
+    if payload.get("connected") is True:
+        assert "linked" in payload
+        if payload.get("linked"):
+            assert payload.get("key")
+    else:
+        assert payload.get("connected") is False
+        assert payload.get("error") or payload.get("reason") or payload.get("status_code") == 401
+
+
+def test_live_list_tickets_hits_hosted_product(use_hosted_default) -> None:
+    result = route("List live tickets")
+    assert result["route"] == "meridian_tickets"
+    _assert_not_sample_desk(result["answer"])
+    assert LIVE_HOST in result["caveat"]
+    assert any(LIVE_HOST in item and item.endswith("/api/jira") for item in result["tools"])
+    if result["metrics"].get("connected") is True:
+        assert result["metrics"].get("mode") == "live"
+    else:
+        assert result["metrics"]["connected"] is False
+        assert result["metrics"]["ok"] is True
+        assert "not connected" in result["answer"].lower() or "not reachable" in result["answer"].lower()
+
+
+def test_live_named_ticket_hits_queue_and_case(use_hosted_default) -> None:
+    result = route("Who is assigned to CS-4391?")
+    assert result["route"] == "meridian_assignee"
+    _assert_not_sample_desk(result["answer"])
+    tools = " ".join(result["tools"])
+    assert f"{LIVE_HOST}/api/jira" in tools
+    assert f"{LIVE_HOST}/api/jira/case/CS-4391" in tools
+    if result["metrics"].get("connected") is True:
+        assert "assigned" in result["answer"].lower() or "unassigned" in result["answer"].lower()
+    else:
+        assert "not connected" in result["answer"].lower() or "not reachable" in result["answer"].lower()
+
+
+def test_live_open_count_and_scrum_recommend(use_hosted_default) -> None:
+    count = route("How many cases are open?")
+    assert count["route"] == "meridian_open_count"
+    _assert_not_sample_desk(count["answer"])
+    rec = route("Who should SCRUM-1 go to?")
+    assert rec["route"] == "meridian_recommend"
+    _assert_not_sample_desk(rec["answer"])
+    if rec["metrics"].get("connected") is True:
+        assert "SCRUM-1" in rec["answer"] or "no live jira ticket matching" in rec["answer"].lower()
+    else:
+        assert "not connected" in rec["answer"].lower() or "not reachable" in rec["answer"].lower()

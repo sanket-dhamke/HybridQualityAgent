@@ -265,7 +265,7 @@
     "title": "Live Meridian Jira queue",
     "method": "GET",
     "path": "/api/jira",
-    "summary": "Personal Meridian lab queue (not affiliated with GaussIQ, dummy tenant). Returns live issue links: caseId, key, url, status, assignee, reporter. Base URL MERIDIAN_BASE_URL default http://127.0.0.1:3847. No Jira tokens in this repo. Not Splunk or Datadog.",
+    "summary": "Personal Meridian lab queue (not affiliated with GaussIQ, dummy tenant). Returns live issue links: caseId, key, url, status, assignee, reporter. Hosted product may instead return HTTP 401 {error: unauthorized, reason: missing_header} when Jira is not connected for the visitor. Base URL MERIDIAN_BASE_URL default https://meridian-4b89.apps.grok.bot. No Jira tokens in this repo. Not Splunk or Datadog.",
     "citation": "meridian.md#personal-meridian-lab-live-desk",
     "keywords": ["list live tickets", "live tickets", "jira queue", "open jira tickets", "closed tickets", "list open tickets", "how many cases open", "how many open tickets"]
   },

@@ -1,9 +1,9 @@
-"""Thin live client for Sanket Dhamke's personal Meridian desk.
+"""Thin live client for Sanket Dhamke's personal Meridian product.
 
 Every ticket question hits GET /api/jira and GET /api/jira/case/{id} with
-no cache. Jira tokens stay on the desk; this module never reads them.
-Not affiliated with GaussIQ. Dummy tenant. Never replays sample desk data
-as if it were live.
+no cache against the hosted desk (override with MERIDIAN_BASE_URL). Jira
+tokens stay on the desk; this module never reads them. Not affiliated with
+GaussIQ. Dummy tenant. Never replays sample desk data as if it were live.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-DEFAULT_BASE_URL = "http://127.0.0.1:3847"
-TIMEOUT_SEC = 5.0
+DEFAULT_BASE_URL = "https://meridian-4b89.apps.grok.bot"
+TIMEOUT_SEC = 10.0
 LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant."
 
 # Helios-style case ids (CS-4391) and Jira keys (SCRUM-1, MER-12).
@@ -33,7 +33,7 @@ _NO_CACHE_HEADERS = {
 
 
 class MeridianUnavailable(Exception):
-    """The local desk did not answer (down, refused, or timed out)."""
+    """The Meridian host did not answer (down, refused, or timed out)."""
 
 
 class MeridianHttpError(Exception):
@@ -72,6 +72,9 @@ def fetch_json(path: str) -> dict[str, Any]:
         raw = exc.read() if getattr(exc, "fp", None) else b""
         status = int(exc.code)
         payload = _decode_json(raw)
+        gated = _visitor_gate_payload(status, payload)
+        if gated is not None:
+            return gated
         raise MeridianHttpError(status, _http_error_message(status, payload)) from None
     except urllib.error.URLError as exc:
         raise MeridianUnavailable(desk_down_message()) from exc
@@ -79,6 +82,9 @@ def fetch_json(path: str) -> dict[str, Any]:
         raise MeridianUnavailable(desk_down_message()) from exc
 
     payload = _decode_json(raw)
+    gated = _visitor_gate_payload(status, payload)
+    if gated is not None:
+        return gated
     if status >= 400:
         raise MeridianHttpError(status, _http_error_message(status, payload))
     if not isinstance(payload, dict):
@@ -97,6 +103,49 @@ def _decode_json(raw: bytes) -> Any:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return {}
+
+
+def _visitor_gate_payload(status: int, payload: Any) -> dict[str, Any] | None:
+    """Hosted apps.grok.bot returns 401 JSON instead of connected:false.
+
+    That is a live product read, not a down desk. Do not treat it as sample data.
+    """
+    if status != 401 or not isinstance(payload, dict):
+        return None
+    error = payload.get("error")
+    reason = payload.get("reason")
+    return {
+        "connected": False,
+        "error": error if error is not None else "unauthorized",
+        "reason": reason if reason is not None else "unauthorized",
+        "status_code": 401,
+    }
+
+
+def _disconnected_answer(queue: dict[str, Any]) -> str:
+    error = str(queue.get("error") or "").strip()
+    reason = str(queue.get("reason") or "").strip()
+    gate = error.lower() in {"unauthorized", "unauthorised"} or reason.lower() in {
+        "missing_header",
+        "unauthorized",
+        "unauthorised",
+    }
+    if gate:
+        return (
+            "The hosted Meridian product is reachable, but Jira is not connected "
+            "for this request. That is the live product response, not a local desk "
+            "outage. I will not substitute sample desk data as live tickets. "
+            "Ruled out: a live Jira queue on this request. "
+            "Not the cause: the hosted product being down — it returned JSON."
+        )
+    text = reason or (
+        "The Meridian desk is running, but Jira is not connected. "
+        "I will not substitute sample desk data."
+    )
+    lowered = text.lower()
+    if "sample" not in lowered and "substitut" not in lowered:
+        text = text.rstrip(".") + ". I will not substitute sample desk data."
+    return text
 
 
 def _http_error_message(status: int, payload: Any) -> str:
@@ -277,14 +326,14 @@ def handle(question: str, intent: str) -> dict[str, Any]:
         "question": question,
         "route": f"meridian_{intent}",
         "source": f"handler:meridian_{intent}",
-        "tools": [f"http:GET {path}" for path in paths],
+        "tools": [f"http:GET {base_url()}{path}" for path in paths],
         "answer": answer,
         "metrics": metrics if metrics.get("ok") is False else {"ok": ok, **metrics},
         "citations": ["agent/kb/meridian.md"],
         "ui": "meridian",
         "caveat": (
             "Keyword/rule router. Live ticket fields are a no-cache read of the "
-            f"local Meridian desk ({base_url()}) at this moment, not fixtures "
+            f"Meridian product ({base_url()}) at this moment, not fixtures "
             f"and not Jira tokens in git. {LAB_NOTE}"
         ),
     }
@@ -293,15 +342,13 @@ def handle(question: str, intent: str) -> dict[str, Any]:
 def _format(live: dict[str, Any], intent: str, question: str = "") -> tuple[str, dict[str, Any]]:
     queue = live.get("queue") if isinstance(live.get("queue"), dict) else {}
     if queue.get("connected") is False:
-        reason = str(
-            queue.get("reason")
-            or "The Meridian desk is running, but Jira is not connected. "
-            "I will not substitute sample desk data."
-        )
-        return f"{reason} {LAB_NOTE}", {
+        return f"{_disconnected_answer(queue)} {LAB_NOTE}", {
             "ok": True,
             "connected": False,
             "mode": "live",
+            "error": queue.get("error"),
+            "reason": queue.get("reason"),
+            "status_code": queue.get("status_code"),
             "paths": live.get("paths"),
         }
 

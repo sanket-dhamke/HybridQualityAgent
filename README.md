@@ -2,7 +2,7 @@
 
 Personal **reference copy** of a keyword-first hybrid quality agent: intent router, handlers, suite catalog, and rule RCA.
 
-This is a portfolio / interview reference snapshot. It is **not a company product** and not affiliated branding as a product SKU. There are no employer internals and no personal access tokens in this tree. An optional local **Meridian** desk (personal GaussIQ-style lab, dummy tenant, **not affiliated with GaussIQ**) can be queried at runtime; it is not shipped here.
+This is a portfolio / interview reference snapshot. It is **not a company product** and not affiliated branding as a product SKU. There are no employer internals and no personal access tokens in this tree. An optional **Meridian** desk (personal GaussIQ-style lab, dummy tenant, **not affiliated with GaussIQ**) can be queried at runtime against the hosted product; the Next.js desk source is not the hybrid-agent client.
 
 The public GitHub Pages lab is a separate demo (console, Allure HTML, GaussIQ dummy-tenant files). Those files are not in this repository. You do not need them to run the agent.
 
@@ -19,7 +19,7 @@ A language model is **optional rephrase only**. This sample ships with the model
 
 ## Live Meridian tickets (optional)
 
-When the personal Meridian lab is running locally, keyword / regex rules answer real-time Jira questions. **Every ticket question is a no-cache live read** of both:
+Keyword / regex rules answer real-time Jira questions against the hosted Meridian product (or a local desk if you override the URL). **Every ticket question is a no-cache live read** of both:
 
 - `GET /api/jira` — current queue (open and closed)
 - `GET /api/jira/case/{id}` — each live case (and the ticket named in the prompt)
@@ -37,7 +37,7 @@ Meridian already refreshes from Jira about every 15 seconds. If you create, upda
 - should another user take some tickets
 - user history / strength from the live queue
 
-Base URL is `MERIDIAN_BASE_URL`, default `http://127.0.0.1:3847`. If the desk is down, the agent says it is **not reachable** and does **not** fake sample desk data as live.
+Base URL is `MERIDIAN_BASE_URL`, default `https://meridian-4b89.apps.grok.bot`. Set `MERIDIAN_BASE_URL=http://127.0.0.1:3847` for a local desk. If the host is down, the agent says it is **not reachable** and does **not** fake sample desk data as live. If the hosted APIs return `connected: false` or HTTP 401 `unauthorized` (`missing_header`), the agent still answers from that live JSON and does **not** replay Helios sample tickets as Jira.
 
 **Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.**
 
