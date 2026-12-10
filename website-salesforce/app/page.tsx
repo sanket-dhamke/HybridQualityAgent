@@ -1,95 +1,173 @@
 import Link from "next/link";
-import { HeroSplit } from "@/components/hero-split";
-import { EngineersScene, HomeScene, LeadersScene } from "@/components/scenes";
+import { CardArt, LayerDiagram, Mark, StageDiagram } from "@/components/diagrams";
 
 const SYSTEMS = ["Ticketing", "Knowledge", "CRM", "Telemetry", "Work history"];
+
+const CARDS = [
+  {
+    id: "plans",
+    name: "Response plans",
+    title: "A path. Before the work.",
+    text: "Prior cases. Knowledge. Documents. Conversations. One likely cause, the next actions, and the evidence.",
+    href: "/product#response-plans",
+    cta: "See response plans",
+    kind: "diamond" as const,
+    word: "Plans",
+    tiles: ["Likely cause", "Next actions", "Evidence", "Who"],
+  },
+  {
+    id: "insights",
+    name: "Execution insights",
+    title: "What to change first.",
+    text: "Evidence. Rationale. Recommended actions. Projected benefit. The confidence to decide.",
+    href: "/product#insights",
+    cta: "See insights",
+    kind: "rings" as const,
+    word: "Insights",
+    tiles: ["Risks", "Actions", "Sequence", "Confidence"],
+  },
+  {
+    id: "skills",
+    name: "Skills intelligence",
+    title: "Skill, shown by the work.",
+    text: "Proficiency and recency, inferred from real work. People approve inferred skills and automation.",
+    href: "/product#skills",
+    cta: "See skills",
+    kind: "nodes" as const,
+    word: "Skills",
+    tiles: ["Demonstrated", "Proficiency", "Recency", "Approval"],
+  },
+  {
+    id: "adopt",
+    name: "Early adoption",
+    title: "One priority. Your data.",
+    text: "Start with one operational priority. Measure it on your own data. Then widen the rollout.",
+    href: "/early-adoption",
+    cta: "Explore early adoption",
+    kind: "path" as const,
+    word: "Adopt",
+    tiles: ["Align", "Deploy", "Prove", "Expand"],
+  },
+];
 
 export default function HomePage() {
   return (
     <>
       <section className="hero">
+        <svg className="spark" style={{ left: 28, bottom: 180 }} width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+          <path d="M36 4 L42 30 L68 36 L42 42 L36 68 L30 42 L4 36 L30 30 Z" fill="#ffe56a" />
+        </svg>
+        <svg className="spark" style={{ right: 36, top: 120 }} width="36" height="36" viewBox="0 0 72 72" aria-hidden="true">
+          <path d="M36 8 L40 30 L64 36 L40 42 L36 64 L32 42 L8 36 L32 30 Z" fill="#6ef0d4" />
+        </svg>
+        <div className="hero-center">
+          <h1>
+            Execution intelligence
+            <span className="mint">for enterprise support</span>
+          </h1>
+          <p className="hero-sub">
+            Better decisions before work begins. Better outcomes for every customer.
+          </p>
+          <div className="hero-actions">
+            <Link className="pill-white" href="/contact?topic=demo">Request a demo</Link>
+            <Link className="pill-glass" href="/product">See the product</Link>
+          </div>
+          <p className="hero-line">See what changes when the decision comes before the work.</p>
+        </div>
+        <div className="stage-wrap">
+          <div className="stage">
+            <div className="stage-tabs" aria-label="Systems GaussIQ connects">
+              {SYSTEMS.map((name, i) => (
+                <span className={i === 0 ? "tab on" : "tab"} key={name}>{name}</span>
+              ))}
+              <span className="tab-note">Systems you already use</span>
+            </div>
+            <StageDiagram />
+          </div>
+        </div>
+      </section>
+
+      <section className="platform">
         <div className="shell">
-          <HeroSplit
-            copy={
-              <>
-                <p className="kicker"><Link href="/launch">Release 1.0 is generally available</Link></p>
-                <h1>Execution intelligence for enterprise support</h1>
-                <p className="deck">Better decisions before work begins. Better outcomes for every customer.</p>
-                <p className="body">
-                  GaussIQ is the execution intelligence layer that determines the best way to resolve any issue across people, AI agents, knowledge, and automation. Support leaders use it to reduce cost, improve efficiency, and make support a business advantage.
-                </p>
-                <div className="actions">
-                  <Link className="pill" href="/contact?topic=demo">Request a demo</Link>
-                  <Link className="pill-ghost" href="/product">See the product</Link>
+          <div className="center-copy">
+            <h2>The decision. <span className="accent">Before the work.</span></h2>
+            <p>People. Agents. Knowledge. Automation. One way to resolve the issue.</p>
+          </div>
+          <article className="blue-card">
+            <div>
+              <h3>Your systems stay. The decision gets sharper.</h3>
+              <p>Ticketing. Knowledge. CRM. Telemetry. Work history. GaussIQ recommends the path, the person, and the evidence.</p>
+              <Link className="pill-white" href="/product">See the product</Link>
+            </div>
+            <div>
+              <div className="card-brand">
+                <div>
+                  <strong>GaussIQ</strong>
+                  <span>Execution layer</span>
                 </div>
-              </>
-            }
-            scene={<HomeScene />}
-          />
-        </div>
-      </section>
-
-      <section className="wordstrip" aria-label="Systems GaussIQ connects">
-        <div className="shell">
-          <p>Connects the systems you already use</p>
-          <ul>
-            {SYSTEMS.map((name) => <li key={name}>{name}</li>)}
-          </ul>
-        </div>
-      </section>
-
-      <section className="band">
-        <div className="shell pair">
-          <div>
-            <p className="kicker">For support leaders</p>
-            <h2>See what matters. Lead with confidence.</h2>
-            <p>Surface risks, prioritize what matters, and drive measurable business outcomes.</p>
-            <ul>
-              <li>Identify the highest-priority execution risks</li>
-              <li>Receive evidence-backed execution recommendations</li>
-              <li>Measure the business impact of your execution decisions</li>
-            </ul>
-            <div className="actions">
-              <Link className="pill" href="/product#insights">Explore leadership</Link>
+                <Mark kind="diamond" />
+              </div>
+              <LayerDiagram />
             </div>
-          </div>
-          <div className="shot"><LeadersScene /></div>
+          </article>
         </div>
       </section>
 
-      <section className="band band-gray">
-        <div className="shell pair reverse">
-          <div className="shot"><EngineersScene /></div>
+      <section className="deck-section" aria-label="Product areas">
+        <div className="deck-wrap">
+          <nav className="rail" aria-label="Product areas">
+            {CARDS.map((card) => (
+              <a key={card.id} href={`#${card.id}`} aria-label={card.name}>
+                <Mark kind={card.kind} />
+              </a>
+            ))}
+          </nav>
           <div>
-            <p className="kicker">For support engineers</p>
-            <h2>Stay in the workflow. Resolve with confidence.</h2>
-            <p>The right context, knowledge, and recommendations, delivered inside the support platforms engineers already use.</p>
-            <ul>
-              <li>Clear next-best-action guidance</li>
-              <li>Relevant knowledge and expertise</li>
-              <li>Resolve faster with confidence</li>
-            </ul>
-            <div className="actions">
-              <Link className="pill" href="/product#response-plans">See the engineer experience</Link>
+            {CARDS.map((card) => (
+              <article className="deck-card" id={card.id} key={card.id}>
+                <div>
+                  <h2>{card.title}</h2>
+                  <p>{card.text}</p>
+                  <Link className="pill-white" href={card.href}>{card.cta}</Link>
+                </div>
+                <div>
+                  <div className="card-brand">
+                    <div>
+                      <strong>GaussIQ</strong>
+                      <span>{card.name}</span>
+                    </div>
+                    <Mark kind={card.kind} />
+                  </div>
+                  <CardArt word={card.word} tiles={card.tiles} label={card.name} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="who">
+        <div className="shell who-grid">
+          <article className="who-card who-navy">
+            <div>
+              <p className="eyebrow" style={{ color: "#6ef0d4" }}>For support leaders</p>
+              <h3>See the risk. Act on the evidence.</h3>
+              <p>The highest-priority execution risks. Recommendations with a reason. The business impact of the decision.</p>
             </div>
-          </div>
+            <Link className="pill-white" href="/product#insights">Explore leadership</Link>
+          </article>
+          <article className="who-card who-mint">
+            <div>
+              <p className="eyebrow">For support engineers</p>
+              <h3>Stay in the workflow. Resolve with the path.</h3>
+              <p>Next-best action. The knowledge that already worked. The skill the case actually needs.</p>
+            </div>
+            <Link className="pill-green" href="/product#response-plans">See the engineer view</Link>
+          </article>
         </div>
       </section>
 
-      <section className="band">
-        <div className="shell">
-          <h2>From signals to a better decision</h2>
-          <p className="intro">Every completed execution becomes new evidence. Recommendations get sharper with every decision.</p>
-          <div className="steps">
-            <article className="step"><div className="n">1</div><h3>Connect</h3><p>Ticketing, knowledge, CRM, telemetry, and work history.</p></article>
-            <article className="step"><div className="n">2</div><h3>Understand</h3><p>Issue patterns, required skills, successful paths, and historical results.</p></article>
-            <article className="step"><div className="n">3</div><h3>Recommend</h3><p>The response plan, the engineer or AI agent, the knowledge, and the expected impact.</p></article>
-            <article className="step"><div className="n">4</div><h3>Improve</h3><p>The work that just finished becomes the next recommendation.</p></article>
-          </div>
-        </div>
-      </section>
-
-      <section className="statbar">
+      <section className="stats">
         <div className="shell">
           <h2>Published ranges. Results vary.</h2>
           <div className="statrow">
@@ -102,25 +180,43 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="band band-gray">
+      <section className="steps-band">
         <div className="shell">
-          <h2>Built with enterprise support organizations</h2>
-          <p className="intro">The relationships are about execution, not pilots.</p>
-          <div className="grid3">
-            <article className="tile"><p className="idx">01</p><h3>Active engagement</h3><p>Aligned to strategic business priorities.</p></article>
-            <article className="tile"><p className="idx">02</p><h3>More organizations</h3><p>Progressing toward deployment.</p></article>
-            <article className="tile"><p className="idx">03</p><h3>Outcomes in real environments</h3><p>Measurable results being validated, with expansion identified across divisions.</p></article>
+          <h2 className="band-title" style={{ fontSize: "clamp(2rem, 3vw, 2.8rem)" }}>From signals to a better decision</h2>
+          <div className="grid4">
+            <article className="tile"><div className="n">1</div><h3>Connect</h3><p>Ticketing, knowledge, CRM, telemetry, and work history.</p></article>
+            <article className="tile"><div className="n">2</div><h3>Understand</h3><p>Issue patterns, required skills, successful paths, and historical results.</p></article>
+            <article className="tile"><div className="n">3</div><h3>Recommend</h3><p>The response plan, the engineer or AI agent, the knowledge, and the expected impact.</p></article>
+            <article className="tile"><div className="n">4</div><h3>Improve</h3><p>Every completed execution becomes the next recommendation.</p></article>
           </div>
         </div>
       </section>
 
-      <section className="cta-band">
-        <div className="shell">
-          <h2>The future of support is better execution.</h2>
-          <p>GaussIQ connects signals across your systems and recommends the best way to resolve an issue before work begins.</p>
-          <div className="actions">
-            <Link className="pill pill-white" href="/contact?topic=demo">Request a demo</Link>
-            <Link className="pill-line" href="/early-adoption">Early adoption</Link>
+      <section className="media-band">
+        <div className="shell media-grid">
+          <div>
+            <p className="eyebrow">Release 1.0</p>
+            <h2>Now generally available.</h2>
+            <p>Cases. Knowledge. Skills. People. Outcomes. The best way to execute the case, before the work begins.</p>
+            <Link className="pill-white" href="/launch">Watch the film</Link>
+          </div>
+          <div className="media-panel">
+            <video controls preload="metadata">
+              <source src="https://gaussiq.com/launch/GaussIQ-in-Motion.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+        <div className="shell system-row">
+          <p>Connects the systems you already use</p>
+          <div className="system-pills">
+            {SYSTEMS.map((name) => <span key={name}>{name}</span>)}
+          </div>
+          <div className="momentum">
+            <article><strong>In the work</strong>Active engagement on strategic support priorities.</article>
+            <article><strong>Moving forward</strong>More organizations progressing toward deployment.</article>
+            <article><strong>In real environments</strong>Measurable outcomes being validated.</article>
+            <article><strong>Across divisions</strong>Commercial expansion already identified.</article>
+            <article><strong>With the leaders</strong>Built in partnership with support leaders.</article>
           </div>
         </div>
       </section>

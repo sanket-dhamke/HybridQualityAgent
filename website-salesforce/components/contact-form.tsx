@@ -47,7 +47,7 @@ export function ContactForm() {
       </select>
       <label htmlFor="message">Message</label>
       <textarea id="message" name="message" required />
-      <button className="pill" type="submit">Send message</button>
+      <button className="pill-green" type="submit">Send message</button>
       <p className="hint">You’ll hear directly from a member of the GaussIQ leadership team.</p>
       {notice ? <p className="hint" role="status">{notice}</p> : null}
     </form>

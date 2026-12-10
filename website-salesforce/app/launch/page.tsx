@@ -1,56 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HeroSplit } from "@/components/hero-split";
-import { LaunchScene } from "@/components/scenes";
 
 export const metadata: Metadata = { title: "Release 1.0" };
 
 export default function LaunchPage() {
   return (
     <>
-      <section className="hero">
-        <div className="shell">
-          <HeroSplit
-            copy={
-              <>
-                <p className="kicker">Product launch</p>
-                <h1>GaussIQ Release 1.0 is now generally available.</h1>
-                <p className="deck">Execution intelligence for enterprise support teams.</p>
-                <p className="body">
-                  GaussIQ connects cases, knowledge, skills, people, and outcomes to recommend the best way to execute every case before work begins — helping support organizations resolve issues faster, reduce costs, and improve customer outcomes.
-                </p>
-                <div className="actions">
-                  <Link className="pill" href="/contact?topic=demo">Request a demo</Link>
-                  <Link className="pill-ghost" href="/product">See the product</Link>
-                </div>
-              </>
-            }
-            scene={<LaunchScene />}
-          />
-        </div>
-      </section>
-
-      <section className="band">
-        <div className="shell">
-          <h2>Meet GaussIQ</h2>
-          <p className="intro">Discover how GaussIQ connects cases, knowledge, skills, and experience to help support teams make better decisions and resolve complex issues faster.</p>
-          <div className="video-wrap">
+      <section className="media-band">
+        <div className="shell media-grid">
+          <div>
+            <p className="eyebrow">Product launch</p>
+            <h2>GaussIQ Release 1.0 is now generally available.</h2>
+            <p>Execution intelligence for enterprise support teams. The film shows how cases, knowledge, skills, and experience come together.</p>
+            <Link className="pill-white" href="/contact?topic=demo">Request a demo</Link>
+          </div>
+          <div className="media-panel">
             <video controls preload="metadata">
               <source src="https://gaussiq.com/launch/GaussIQ-in-Motion.mp4" type="video/mp4" />
             </video>
           </div>
-          <p className="footnote">
+        </div>
+        <div className="shell">
+          <p className="footnote" style={{ color: "rgba(255,255,255,0.8)" }}>
             If the player does not start, watch the film on <a href="https://gaussiq.com/launch/index.html">the live GaussIQ launch page</a>.
           </p>
         </div>
       </section>
-
-      <section className="band band-gray">
+      <section className="band">
         <div className="shell">
-          <h2>What’s new in Release 1.0</h2>
+          <h2 className="band-title" style={{ fontSize: "clamp(2rem, 3vw, 2.8rem)" }}>What’s new in Release 1.0</h2>
           <div className="grid3">
             <article className="tile">
-              <p className="idx">01</p>
               <h3>Case intelligence</h3>
               <ul>
                 <li>Analyze similar cases and root causes</li>
@@ -60,7 +40,6 @@ export default function LaunchPage() {
               </ul>
             </article>
             <article className="tile">
-              <p className="idx">02</p>
               <h3>Skills intelligence</h3>
               <ul>
                 <li>Identify demonstrated skills and expertise</li>
@@ -70,7 +49,6 @@ export default function LaunchPage() {
               </ul>
             </article>
             <article className="tile">
-              <p className="idx">03</p>
               <h3>Management insights</h3>
               <ul>
                 <li>Surface the highest-value opportunities</li>
@@ -82,8 +60,7 @@ export default function LaunchPage() {
           </div>
         </div>
       </section>
-
-      <section className="statbar">
+      <section className="stats">
         <div className="shell">
           <h2>Delivering measurable impact</h2>
           <div className="statrow">
@@ -93,16 +70,6 @@ export default function LaunchPage() {
             <article><strong>10–20%</strong><span>Fewer unnecessary escalations</span><em>less friction, lower operational cost, better customer experience</em></article>
           </div>
           <p className="note">Results vary based on organization, complexity, and adoption.</p>
-        </div>
-      </section>
-
-      <section className="cta-band">
-        <div className="shell">
-          <h2>From insight to measurable improvement.</h2>
-          <p>Works with your existing systems and data. Designed for secure, responsible adoption. Explainable recommendations, built for enterprise support organizations.</p>
-          <div className="actions">
-            <Link className="pill pill-white" href="/contact?topic=demo">Request a demo</Link>
-          </div>
         </div>
       </section>
     </>
