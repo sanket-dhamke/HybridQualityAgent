@@ -5,7 +5,46 @@ const OVERLAY_CAP = 80;
 export const LABELED_CASES_URL = "https://labeled-cases.apps.grok.bot";
 export const MERIDIAN_DESK = "https://meridian-4b89.apps.grok.bot/";
 
-/** Shape Meridian's `JiraOpenIssue` expects on Live Jira cards. */
+const CUSTOMERS = [
+  "c-northstar",
+  "c-brightline",
+  "c-kestrel",
+  "c-paperkite",
+  "c-lumenfold",
+  "c-harbor",
+];
+
+const CASE_PREFIX: Record<string, string> = {
+  jira: "JD",
+  salesforce: "SF",
+  sap: "SAP",
+  servicenow: "SN",
+  zendesk: "ZD",
+};
+
+/** Meridian `OpenCase` plus source-system fields for logos on the desk. */
+export type MeridianDeskCase = {
+  id: string;
+  ticketKey: string;
+  adapter: string;
+  system: string;
+  title: string;
+  body: string;
+  product: string;
+  symptoms: string[];
+  errorCodes: string[];
+  customerId: string;
+  severity: "S1" | "S2" | "S3" | "S4";
+  slaHoursRemaining: number;
+  openedAt: string;
+  channel: string;
+  queue: "L1" | "L2" | "L3" | "Engineering";
+  telemetryIds: string[];
+  requester: string;
+  requesterRole: string;
+  open: boolean;
+};
+
 export type MeridianOpenIssue = {
   key: string;
   url: string;
@@ -17,17 +56,81 @@ export type MeridianOpenIssue = {
   caseId: string | null;
 };
 
+function deskCaseId(adapter: string, index: number): string {
+  const prefix = CASE_PREFIX[adapter] || "JD";
+  return `${prefix}-${String(index).padStart(4, "0")}`;
+}
+
+function severityFor(priority: string): MeridianDeskCase["severity"] {
+  const text = priority.toLowerCase();
+  if (
+    text.includes("highest") ||
+    text.includes("critical") ||
+    text.includes("urgent") ||
+    text.includes("very high") ||
+    text.startsWith("1")
+  ) {
+    return "S1";
+  }
+  if (text.includes("high") || text.startsWith("2")) return "S2";
+  if (text.includes("low") || text.startsWith("4") || text.startsWith("7") || text.startsWith("9")) {
+    return "S4";
+  }
+  return "S3";
+}
+
+export function ticketsToDeskCases(
+  tickets: TicketPreview[],
+  openedAt: string | null,
+): MeridianDeskCase[] {
+  const stamp = openedAt || new Date().toISOString();
+  return tickets.map((ticket, index) => {
+    const n = index + 1;
+    const severity = severityFor(ticket.priority);
+    const id = deskCaseId(ticket.adapter, n);
+    return {
+      id,
+      ticketKey: ticket.key,
+      adapter: ticket.adapter,
+      system: ticket.system,
+      title: ticket.summary,
+      body: ticket.description,
+      product: ticket.system,
+      symptoms: ticket.summary
+        .split(/[,\-–]/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .slice(0, 3),
+      errorCodes: [],
+      customerId: CUSTOMERS[(n - 1) % CUSTOMERS.length],
+      severity,
+      slaHoursRemaining: { S1: 2, S2: 8, S3: 24, S4: 48 }[severity],
+      openedAt: stamp,
+      channel: ticket.system,
+      queue: severity === "S1" ? "Engineering" : severity === "S2" ? "L1" : "L2",
+      telemetryIds: [],
+      requester: ticket.reporter,
+      requesterRole: "Customer",
+      open: ticket.open,
+    };
+  });
+}
+
 export function ticketsToOpenIssues(tickets: TicketPreview[]): MeridianOpenIssue[] {
-  return tickets.map((ticket) => ({
-    key: ticket.key,
-    url: `${LABELED_CASES_URL}/overlay#${encodeURIComponent(ticket.key)}`,
-    summary: ticket.summary,
-    status: ticket.status,
-    assignee: ticket.assignee || null,
-    reporter: ticket.reporter || null,
-    priority: ticket.priority || null,
-    caseId: null,
-  }));
+  const cases = ticketsToDeskCases(tickets, null);
+  return tickets.map((ticket, index) => {
+    const desk = cases[index];
+    return {
+      key: ticket.key,
+      url: `${MERIDIAN_DESK}cases/${desk.id}`,
+      summary: ticket.summary,
+      status: ticket.status,
+      assignee: ticket.assignee || null,
+      reporter: ticket.reporter || null,
+      priority: ticket.priority || null,
+      caseId: desk.id,
+    };
+  });
 }
 
 export async function writeOverlay(tickets: TicketPreview[]): Promise<void> {

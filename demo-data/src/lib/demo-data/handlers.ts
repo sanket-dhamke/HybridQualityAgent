@@ -127,8 +127,9 @@ export function formatResult(
         "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, linked evidence).",
     );
     lines.push(
-      "overlay: dummy tickets also stored for the Meridian desk at /overlay " +
-        "(https://labeled-cases.apps.grok.bot/overlay).",
+      "desk: dummy cases stored for Meridian " +
+        "(https://meridian-4b89.apps.grok.bot/cases) with system logos. " +
+        "Not the labeled-cases overlay page.",
     );
   }
   for (const batch of batches) {

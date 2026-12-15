@@ -117,15 +117,13 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Dummy tickets for a customer demo: Jira, Salesforce, SAP, ServiceNow, and Zendesk, each in
-        that product's look (key, status lozenge, config fields, logos, linked evidence). Labeled{" "}
-        <strong>meridian-demo</strong>. Stand-in:{" "}
-        <a href={MERIDIAN} target="_blank" rel="noreferrer">
-          meridian-4b89.apps.grok.bot
+        Create dummy Jira, Salesforce, SAP, ServiceNow, and Zendesk tickets here. They are meant to
+        show on the Meridian desk as cases — the same case-intelligence page as{" "}
+        <a href={`${MERIDIAN}cases/CS-4390`} target="_blank" rel="noreferrer">
+          CS-4390
         </a>
-        . No live Jira, Salesforce, or SAP accounts. After create, the shared dummy queue is at{" "}
-        <a href="/overlay">/overlay</a>
-        . The Helios samples on the Meridian desk stay until that app reads this overlay.
+        — with that system’s logo on the list. Labeled <strong>meridian-demo</strong>. No live
+        Jira, Salesforce, or SAP accounts.
       </p>
       <p className="hint">
         Try <code>create 8 salesforce cases with comments, CRM</code>,{" "}
