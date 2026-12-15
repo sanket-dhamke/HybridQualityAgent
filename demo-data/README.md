@@ -45,6 +45,6 @@ Same contract as `agent/demo_data/`:
 | --- | --- | --- |
 | Live Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var | Create/delete issues labeled `meridian-demo` only |
 | Jira-like fixture | any of those unset | Labeled records in the app database |
-| Salesforce / SAP | chat names them, or a full reset | Fixtures only. No those accounts |
+| Salesforce / SAP / ServiceNow / Zendesk | chat names them, live Jira saved | Opened as labeled Jira issues in that project (`[SAP] …`). Disk fixtures only when no token |
 
 Tokens never go in git.

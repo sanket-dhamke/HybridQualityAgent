@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from agent.demo_data.factory import DEMO_LABEL, GeneratedCase, index_label, is_open
+from agent.demo_data.factory import CLOSED_STATUSES, DEMO_LABEL, GeneratedCase, is_open
 from agent.demo_data.store import load_json, save_json, store_dir
 
 TIMEOUT_SEC = 20.0
@@ -83,7 +83,7 @@ class JiraAdapter:
 
     def reset_labeled(self) -> dict[str, Any]:
         if jira_live_configured():
-            return self._live_reset()
+            return self._live_reset(source="jira")
         kept = [row for row in self._rows() if DEMO_LABEL not in self._labels(row)]
         deleted = len(self._rows()) - len(kept)
         save_json(self.file, kept)
@@ -94,8 +94,14 @@ class JiraAdapter:
         if replace:
             self.reset_labeled()
         if jira_live_configured():
-            return self._live_ensure(cases)
+            return self.ensure_from_source(cases, "jira")
         return self._fixture_ensure(cases)
+
+    def ensure_from_source(self, cases: list[GeneratedCase], source: str) -> dict[str, Any]:
+        return self._live_ensure(cases, source=source)
+
+    def reset_source(self, source: str) -> dict[str, Any]:
+        return self._live_reset(source=source)
 
     def _labels(self, row: dict[str, Any]) -> list[str]:
         fields = row.get("fields") if isinstance(row.get("fields"), dict) else {}
@@ -137,15 +143,27 @@ class JiraAdapter:
         }
 
     def _demo_index(self, row: dict[str, Any]) -> int | None:
+        return self._index_for(row, "jira")
+
+    def _source_of(self, row: dict[str, Any]) -> str:
+        prefix = f"{DEMO_LABEL}-src-"
         for label in self._labels(row):
-            prefix = f"{DEMO_LABEL}-idx-"
+            if label.startswith(prefix):
+                return label[len(prefix) :]
+        return "jira"
+
+    def _index_for(self, row: dict[str, Any], source: str) -> int | None:
+        prefix = f"{DEMO_LABEL}-idx-" if source == "jira" else f"{DEMO_LABEL}-{source}-idx-"
+        for label in self._labels(row):
             if label.startswith(prefix):
                 try:
                     return int(label[len(prefix) :])
                 except ValueError:
                     return None
-        raw = row.get("demo_index")
-        return int(raw) if raw else None
+        if source == "jira":
+            raw = row.get("demo_index")
+            return int(raw) if raw else None
+        return None
 
     def _to_jira_fixture(self, case: GeneratedCase) -> dict[str, Any]:
         comments = [
@@ -277,8 +295,10 @@ class JiraAdapter:
                 break
         return issues
 
-    def _live_reset(self) -> dict[str, Any]:
+    def _live_reset(self, source: str | None = None) -> dict[str, Any]:
         issues = self._live_search()
+        if source:
+            issues = [row for row in issues if self._source_of(row) == source]
         deleted = 0
         failed = 0
         for row in issues:
@@ -293,38 +313,53 @@ class JiraAdapter:
                 deleted += 1
             else:
                 failed += 1
-        remaining = 0 if failed == 0 else len(self._live_search())
+        remaining = 0 if failed == 0 else len(
+            [row for row in self._live_search() if not source or self._source_of(row) == source]
+        )
+        mode = "jira-live" if not source or source == "jira" else f"{source}-jira-live"
         return {
             "deleted": deleted,
             "failed": failed,
             "remaining_labeled": remaining,
-            "mode": self.mode,
+            "mode": mode,
         }
 
-    def _live_ensure(self, cases: list[GeneratedCase]) -> dict[str, Any]:
-        existing = {self._demo_index(row): row for row in self._live_search() if self._demo_index(row)}
+    def _live_ensure(self, cases: list[GeneratedCase], source: str = "jira") -> dict[str, Any]:
+        existing: dict[int, dict[str, Any]] = {}
+        for row in self._live_search():
+            if self._source_of(row) != source:
+                continue
+            idx = self._index_for(row, source)
+            if idx:
+                existing[idx] = row
         created = 0
         skipped = 0
         failed = 0
         errors: list[str] = []
+        keys: list[str] = []
         for case in cases:
             if case.index in existing:
                 skipped += 1
                 continue
             try:
-                self._live_create(case)
+                keys.append(self._live_create(case))
                 created += 1
             except RuntimeError as exc:
                 failed += 1
                 errors.append(str(exc))
-        counts = self.counts()
+        rows = [row for row in self._live_search() if self._source_of(row) == source]
+        open_n = sum(1 for row in rows if is_open(self._status(row)))
+        mode = "jira-live" if source == "jira" else f"{source}-jira-live"
         return {
             "created": created,
             "skipped": skipped,
             "failed": failed,
             "errors": errors[:5],
-            "mode": self.mode,
-            **counts,
+            "mode": mode,
+            "keys": keys,
+            "total": len(rows),
+            "open": open_n,
+            "closed": len(rows) - open_n,
         }
 
     def _live_create(self, case: GeneratedCase) -> str:
@@ -359,7 +394,27 @@ class JiraAdapter:
             )
         if case.image_png and case.image_name:
             self._live_attach(key, case.image_name, case.image_png)
+        if not case.open:
+            self._live_close(key)
         return key
+
+    def _live_close(self, key: str) -> None:
+        path = "/rest/api/3/issue/" + urllib.parse.quote(key, safe="-") + "/transitions"
+        status, body = self._live_request("GET", path)
+        if status >= 400 or not isinstance(body, dict):
+            return
+        transitions = body.get("transitions") if isinstance(body.get("transitions"), list) else []
+        match = None
+        for row in transitions:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get("name") or "").strip().lower()
+            if name in CLOSED_STATUSES:
+                match = str(row.get("id") or "")
+                break
+        if not match:
+            return
+        self._live_request("POST", path, payload={"transition": {"id": match}})
 
     def _live_attach(self, key: str, filename: str, png: bytes) -> None:
         boundary = "----MeridianDemoBoundary"

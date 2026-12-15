@@ -25,6 +25,7 @@ export type EngineBatchResult = {
   priority?: string | null;
   evidence_closed?: number;
   evidence_open?: number;
+  keys?: string[];
 };
 
 export type EngineResult = {
@@ -44,6 +45,7 @@ export type EngineResult = {
   wipe: Record<string, unknown>;
   errors: string[];
   live_jira: boolean;
+  keys?: string[];
   cost: string;
   show_open_count?: boolean;
   batches?: EngineBatchResult[];
@@ -84,7 +86,8 @@ function fail(params: {
     total: 0,
     wipe: {},
     errors: [params.error],
-    live_jira: mode === "jira-live",
+    live_jira: String(mode).includes("jira-live"),
+    keys: [],
     cost: costLine(params.count),
   };
 }
@@ -120,7 +123,8 @@ export async function runRequest(
         total: openCounts.total,
         wipe,
         errors: [],
-        live_jira: Object.values(wipe).some((item) => item.mode === "jira-live"),
+        live_jira: Object.values(wipe).some((item) => String(item.mode).includes("jira-live")),
+        keys: [],
         cost: costLine(0),
       };
     } catch (error) {
@@ -157,6 +161,7 @@ export async function runRequest(
   let created = 0;
   let skipped = 0;
   let failed = 0;
+  const keys: string[] = [];
   const errors: string[] = [];
   try {
     if (replace) {
@@ -174,10 +179,9 @@ export async function runRequest(
       }, 0);
     }
     for (const batch of batches) {
-      const batchCount =
-        batch.adapter === "jira" && jiraLiveConfigured()
-          ? Math.min(batch.count, LIVE_MAX_CASES)
-          : batch.count;
+      const batchCount = jiraLiveConfigured()
+        ? Math.min(batch.count, LIVE_MAX_CASES)
+        : batch.count;
       const shaped = Boolean(
         batch.open_count ||
           batch.closed_count ||
@@ -201,6 +205,7 @@ export async function runRequest(
       skipped += Number(result.skipped || 0);
       failed += Number(result.failed || 0);
       errors.push(...(result.errors || []));
+      keys.push(...(result.keys || []));
       modes.push(result.mode || (batch.adapter === "jira" ? jiraMode() : `${batch.adapter}-fixture`));
       batchResults.push({
         adapter: batch.adapter,
@@ -216,6 +221,7 @@ export async function runRequest(
         priority: batch.priority,
         evidence_closed: batch.evidence_closed,
         evidence_open: batch.evidence_open,
+        keys: result.keys || [],
       });
     }
     const snapshot = await snapshotCounts();
@@ -236,7 +242,8 @@ export async function runRequest(
       total: snapshot.total,
       wipe,
       errors: errors.slice(0, 8),
-      live_jira: modes.includes("jira-live"),
+      live_jira: modes.some((mode) => mode.includes("jira-live")),
+      keys,
       cost: costLine(count),
       show_open_count: Boolean(spec.show_open_count),
       batches: batchResults,

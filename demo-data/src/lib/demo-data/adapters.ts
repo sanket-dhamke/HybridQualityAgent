@@ -1,4 +1,4 @@
-import { DEMO_LABEL, type GeneratedCase, isOpen } from "./factory";
+import { DEMO_LABEL, stampForLive, type GeneratedCase, isOpen } from "./factory";
 import type { AdapterName } from "./parse";
 import {
   jiraLiveConfigured,
@@ -17,6 +17,7 @@ export type AdapterResult = {
   open: number;
   closed: number;
   errors?: string[];
+  keys?: string[];
 };
 
 export type ResetResult = {
@@ -291,16 +292,21 @@ export async function jiraCounts(): Promise<{ total: number; open: number; close
 }
 
 export async function resetLabeled(adapter: AdapterName): Promise<ResetResult> {
-  if (adapter === "jira" && jiraLiveConfigured()) {
-    return liveReset();
-  }
   const rows = await loadRecords(adapter);
   const kept = rows.filter((row) => !labelsOf(row).includes(DEMO_LABEL));
   await saveRecords(adapter, kept);
-  return {
+  const disk = {
     deleted: rows.length - kept.length,
     remaining_labeled: 0,
-    mode: `${adapter}-fixture`,
+    mode: adapter === "jira" ? "jira-fixture" : `${adapter}-fixture`,
+  };
+  if (!jiraLiveConfigured()) return disk;
+  const live = await liveReset(adapter);
+  return {
+    deleted: live.deleted + disk.deleted,
+    remaining_labeled: live.remaining_labeled,
+    mode: live.mode,
+    failed: live.failed,
   };
 }
 
@@ -313,6 +319,7 @@ export async function resetAll(): Promise<Record<string, ResetResult>> {
 }
 
 export async function snapshotCounts(): Promise<{ open: number; closed: number; total: number }> {
+  if (jiraLiveConfigured()) return jiraCounts();
   const parts = await Promise.all(
     (["jira", "salesforce", "sap", "servicenow", "zendesk"] as AdapterName[]).map((name) =>
       adapterCounts(name),
@@ -356,8 +363,8 @@ export async function ensureCases(
   replace: boolean,
 ): Promise<AdapterResult> {
   if (replace) await resetLabeled(adapter);
-  if (adapter === "jira" && jiraLiveConfigured()) {
-    return liveEnsure(cases);
+  if (jiraLiveConfigured()) {
+    return liveEnsure(stampForLive(cases, adapter), adapter);
   }
   const rows = await loadRecords(adapter);
   const have = new Set<number>();

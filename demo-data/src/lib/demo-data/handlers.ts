@@ -108,7 +108,21 @@ export function formatResult(
       lines.push("scope: labeled meridian-demo records only (dummy fixtures; no live Jira).");
     }
   } else if (live) {
-    lines.push("adapter: live Jira (email + API token from the form). Token not shown, not in git.");
+    lines.push(
+      "adapter: live Jira (email + API token from the form). SAP/Salesforce/ServiceNow/Zendesk " +
+        "are opened as labeled Jira issues in that project so Meridian can list them. Token not shown.",
+    );
+    const keys = ((result as EngineResult).keys || []).map((item) => String(item)).filter(Boolean);
+    if (keys.length) {
+      const site = (getJiraCreds()?.baseUrl || "").replace(/\/+$/, "");
+      const shown = keys.slice(0, 12);
+      lines.push("jira keys: " + shown.join(", ") + (keys.length > 12 ? " …" : ""));
+      if (site) lines.push("browse: " + site + "/browse/" + shown[0]);
+    }
+    lines.push(
+      "Meridian: https://meridian-4b89.apps.grok.bot/ — public visitors see the Helios sample desk. " +
+        "Live Jira tickets overlay after Connect Jira as a signed-in viewer, same site and project.",
+    );
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
   } else {
@@ -166,6 +180,7 @@ export function formatResult(
     total,
     extras,
     live_jira: live,
+    keys: result.keys || [],
     fraction,
     llm_per_ticket: false,
   };

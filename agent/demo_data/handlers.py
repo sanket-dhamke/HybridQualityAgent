@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from agent.demo_data.engine import LAB_NOTE, run_request
@@ -84,7 +85,22 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         else:
             lines.append("scope: labeled meridian-demo records only (disk fixtures; JIRA_* unset).")
     elif live:
-        lines.append("adapter: live Jira (JIRA_* set). Token not shown, not in git.")
+        lines.append(
+            "adapter: live Jira (JIRA_* set). SAP/Salesforce/ServiceNow/Zendesk "
+            "are opened as labeled Jira issues in that project so Meridian can list them."
+        )
+        keys = [str(item) for item in (result.get("keys") or []) if item]
+        if keys:
+            site = os.environ.get("JIRA_BASE_URL", "").strip().rstrip("/")
+            shown = keys[:12]
+            lines.append("jira keys: " + ", ".join(shown) + (" …" if len(keys) > 12 else ""))
+            if site:
+                lines.append("browse: " + site + "/browse/" + shown[0])
+        lines.append(
+            "Meridian: https://meridian-4b89.apps.grok.bot/ — public visitors see the Helios "
+            "sample desk. Live Jira tickets overlay after Connect Jira as a signed-in viewer, "
+            "same site and project."
+        )
     elif mode.startswith("jira"):
         lines.append("adapter: jira-fixture (JIRA_* unset — live Jira not used).")
     else:
@@ -141,6 +157,7 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         "total": total,
         "extras": extras,
         "live_jira": live,
+        "keys": list(result.get("keys") or []),
         "fraction": fraction,
         "llm_per_ticket": False,
     }

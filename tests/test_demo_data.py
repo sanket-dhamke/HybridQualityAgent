@@ -320,6 +320,79 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
     assert len(deleted) == 2
 
 
+def test_live_sap_creates_jira_issues(demo_store, monkeypatch) -> None:
+    monkeypatch.setenv("JIRA_BASE_URL", "https://example.invalid")
+    monkeypatch.setenv("JIRA_EMAIL", "demo@example.invalid")
+    monkeypatch.setenv("JIRA_API_" + "TOKEN", "unit-test-secret")
+
+    created: list[dict] = []
+    deleted: list[str] = []
+
+    def fake_open(request, timeout=0):
+        url = request.get_full_url()
+        method = request.get_method()
+
+        class Resp:
+            def __init__(self, status: int, body: bytes):
+                self.status = status
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def getcode(self) -> int:
+                return self.status
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        if method == "POST" and url.endswith("/rest/api/3/search/jql"):
+            issues = [
+                {
+                    "key": row["key"],
+                    "fields": {
+                        "labels": row["labels"],
+                        "status": {"name": "To Do"},
+                    },
+                }
+                for row in created
+            ]
+            return Resp(200, json.dumps({"issues": issues, "isLast": True}).encode())
+        if method == "POST" and url.endswith("/rest/api/3/issue"):
+            payload = json.loads(request.data.decode("utf-8"))
+            fields = payload["fields"]
+            assert str(fields["summary"]).startswith("[SAP] ")
+            labels = list(fields["labels"])
+            assert "meridian-demo" in labels
+            assert "meridian-demo-src-sap" in labels
+            assert any(item.startswith("meridian-demo-sap-idx-") for item in labels)
+            key = f"MER-{len(created) + 1}"
+            created.append({"key": key, "labels": labels})
+            return Resp(201, json.dumps({"key": key, "id": "1"}).encode())
+        if method == "POST" and "/comment" in url:
+            return Resp(201, b"{}")
+        if method == "DELETE":
+            deleted.append(url)
+            return Resp(204, b"")
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr("agent.demo_data.adapters.jira.urllib.request.urlopen", fake_open)
+    result = route("create 2 sap tickets")
+    assert result["metrics"]["live_jira"] is True
+    assert result["metrics"]["created"] == 2
+    assert result["metrics"]["verdict"] == "PASS"
+    assert "sap-jira-live" in result["answer"]
+    assert "unit-test-secret" not in result["answer"]
+    assert len(created) == 2
+
+    reset = route("reset Meridian demo")
+    assert reset["metrics"]["verdict"] == "PASS"
+    assert len(deleted) == 2
+
+
 def test_live_jira_http_error_is_fail_without_token(demo_store, monkeypatch) -> None:
     monkeypatch.setenv("JIRA_BASE_URL", "https://example.invalid")
     monkeypatch.setenv("JIRA_EMAIL", "demo@example.invalid")

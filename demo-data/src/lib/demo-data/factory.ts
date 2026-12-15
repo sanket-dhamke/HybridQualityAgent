@@ -61,6 +61,40 @@ export function indexLabel(index: number): string {
   return `${DEMO_LABEL}-idx-${Math.trunc(index)}`;
 }
 
+export const SYSTEM_PREFIX: Record<string, string> = {
+  jira: "",
+  sap: "[SAP] ",
+  salesforce: "[Salesforce] ",
+  servicenow: "[ServiceNow] ",
+  zendesk: "[Zendesk] ",
+};
+
+export function sourceLabel(adapter: string): string {
+  return `${DEMO_LABEL}-src-${adapter}`;
+}
+
+export function sourceIndexLabel(adapter: string, index: number): string {
+  if (adapter === "jira") return indexLabel(index);
+  return `${DEMO_LABEL}-${adapter}-idx-${Math.trunc(index)}`;
+}
+
+export function stampForLive(cases: GeneratedCase[], adapter: string): GeneratedCase[] {
+  const prefix = SYSTEM_PREFIX[adapter] ?? `[${adapter}] `;
+  return cases.map((item) => {
+    const labels = [
+      DEMO_LABEL,
+      sourceLabel(adapter),
+      sourceIndexLabel(adapter, item.index),
+      ...item.labels.filter(
+        (label) => label !== DEMO_LABEL && !label.startsWith(`${DEMO_LABEL}-idx-`),
+      ),
+    ];
+    const summary =
+      !prefix || item.summary.startsWith(prefix) ? item.summary : prefix + item.summary;
+    return { ...item, summary, labels };
+  });
+}
+
 export function generateCases(
   count: number,
   extras: string[] | null = null,

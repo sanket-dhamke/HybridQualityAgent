@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from agent.demo_data.adapters import ADAPTERS, build_adapter
-from agent.demo_data.factory import generate_cases
+from agent.demo_data.adapters.jira import JiraAdapter, jira_live_configured
+from agent.demo_data.factory import generate_cases, stamp_for_live
 from agent.demo_data.parse import parse_request
 
 LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant."
@@ -72,6 +73,7 @@ def run_request(
     wipe: dict[str, Any] = {}
     created = skipped = failed = 0
     errors: list[str] = []
+    keys: list[str] = []
     batch_results: list[dict[str, Any]] = []
     modes: list[str] = []
     try:
@@ -106,12 +108,19 @@ def run_request(
                 evidence_closed=int(batch.get("evidence_closed") or 0),
                 evidence_open=int(batch.get("evidence_open") or 0),
             )
-            result = adapter.ensure(cases, replace=False)
+            if jira_live_configured():
+                result = JiraAdapter(store_path).ensure_from_source(
+                    stamp_for_live(cases, name),
+                    name,
+                )
+            else:
+                result = adapter.ensure(cases, replace=False)
             created += int(result.get("created") or 0)
             skipped += int(result.get("skipped") or 0)
             failed += int(result.get("failed") or 0)
             errors.extend(result.get("errors") or [])
             modes.append(str(result.get("mode") or adapter.mode))
+            keys.extend(str(item) for item in (result.get("keys") or []) if item)
             batch_results.append(
                 {
                     "adapter": name,
@@ -127,6 +136,7 @@ def run_request(
                     "priority": batch.get("priority"),
                     "evidence_closed": int(batch.get("evidence_closed") or 0),
                     "evidence_open": int(batch.get("evidence_open") or 0),
+                    "keys": list(result.get("keys") or []),
                 }
             )
     except RuntimeError as exc:
@@ -157,7 +167,8 @@ def run_request(
         "total": snapshot["total"],
         "wipe": wipe,
         "errors": errors[:8],
-        "live_jira": any(mode == "jira-live" for mode in modes),
+        "live_jira": any("jira-live" in str(mode) for mode in modes),
+        "keys": keys,
         "cost": _cost_line(count),
         "show_open_count": bool(spec.get("show_open_count")),
         "batches": batch_results,
@@ -175,6 +186,8 @@ def reset_all(*, store_path: str | Path | None = None) -> dict[str, dict[str, An
 
 
 def _open_snapshot(store_path: str | Path | None) -> dict[str, int]:
+    if jira_live_configured():
+        return JiraAdapter(store_path).counts()
     open_n = closed_n = total = 0
     for name in ADAPTERS:
         counts = build_adapter(name, store_path).counts()

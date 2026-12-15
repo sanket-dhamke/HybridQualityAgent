@@ -28,7 +28,7 @@ Console answer is **PASS/FAIL + counts** (created, open, closed, labeled total).
 | --- | --- | --- |
 | Live Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var are all set | Create/delete issues labeled `meridian-demo` only |
 | Jira-like fixture | any of those unset | Jira-shaped JSON in `agent/demo_data/store/` |
-| Salesforce / SAP | chat names them, or a full demo reset | Disk fixtures only — no those accounts |
+| Salesforce / SAP / ServiceNow / Zendesk | chat names them while live Jira is set | Opened as labeled Jira issues (`[SAP]`) so Meridian can list them after Connect Jira. Disk fixtures when JIRA_* is unset |
 
 Tokens never go in git. Reset is idempotent and ignores unlabeled records.
 

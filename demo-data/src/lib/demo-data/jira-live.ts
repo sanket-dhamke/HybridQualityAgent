@@ -1,5 +1,5 @@
 import type { GeneratedCase } from "./factory";
-import { DEMO_LABEL, indexLabel, isOpen } from "./factory";
+import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
 import { getJiraCreds } from "./jira-session";
 import type { DemoRecord } from "./store";
 
@@ -114,14 +114,24 @@ function statusOf(row: DemoRecord): string {
   return String(status || "");
 }
 
-function demoIndex(row: DemoRecord): number | null {
-  const prefix = `${DEMO_LABEL}-idx-`;
+function liveSourceOf(row: DemoRecord): string {
+  const prefix = `${DEMO_LABEL}-src-`;
+  for (const label of labelsOf(row)) {
+    if (label.startsWith(prefix)) return label.slice(prefix.length);
+  }
+  return "jira";
+}
+
+function demoIndex(row: DemoRecord, source = "jira"): number | null {
+  const prefix =
+    source === "jira" ? `${DEMO_LABEL}-idx-` : `${DEMO_LABEL}-${source}-idx-`;
   for (const label of labelsOf(row)) {
     if (label.startsWith(prefix)) {
       const value = Number.parseInt(label.slice(prefix.length), 10);
       return Number.isFinite(value) ? value : null;
     }
   }
+  if (source !== "jira") return null;
   const raw = row.demo_index;
   return raw ? Number(raw) : null;
 }
@@ -242,13 +252,13 @@ export async function verifyLive(): Promise<{
   };
 }
 
-export async function liveReset(): Promise<{
+export async function liveReset(source = "jira"): Promise<{
   deleted: number;
   failed: number;
   remaining_labeled: number;
   mode: string;
 }> {
-  const issues = await liveSearch();
+  const issues = (await liveSearch()).filter((row) => liveSourceOf(row) === source);
   let deleted = 0;
   let failed = 0;
   for (const row of issues) {
@@ -261,11 +271,22 @@ export async function liveReset(): Promise<{
     if (status === 204 || status === 200 || status === 404) deleted += 1;
     else failed += 1;
   }
-  const remaining = failed === 0 ? 0 : (await liveSearch()).length;
-  return { deleted, failed, remaining_labeled: remaining, mode: "jira-live" };
+  const remaining =
+    failed === 0
+      ? 0
+      : (await liveSearch()).filter((row) => liveSourceOf(row) === source).length;
+  return {
+    deleted,
+    failed,
+    remaining_labeled: remaining,
+    mode: source === "jira" ? "jira-live" : `${source}-jira-live`,
+  };
 }
 
-export async function liveEnsure(cases: GeneratedCase[]): Promise<{
+export async function liveEnsure(
+  cases: GeneratedCase[],
+  source = "jira",
+): Promise<{
   created: number;
   skipped: number;
   failed: number;
@@ -274,40 +295,44 @@ export async function liveEnsure(cases: GeneratedCase[]): Promise<{
   total: number;
   open: number;
   closed: number;
+  keys: string[];
 }> {
   const existing = new Map<number, DemoRecord>();
   for (const row of await liveSearch()) {
-    const idx = demoIndex(row);
+    if (liveSourceOf(row) !== source) continue;
+    const idx = demoIndex(row, source);
     if (idx) existing.set(idx, row);
   }
   let created = 0;
   let skipped = 0;
   let failed = 0;
   const errors: string[] = [];
+  const keys: string[] = [];
   for (const item of cases) {
     if (existing.has(item.index)) {
       skipped += 1;
       continue;
     }
     try {
-      await liveCreate(item);
+      keys.push(await liveCreate(item));
       created += 1;
     } catch (error) {
       failed += 1;
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
-  const rows = await liveSearch();
+  const rows = (await liveSearch()).filter((row) => liveSourceOf(row) === source);
   const open = rows.filter((row) => isOpen(statusOf(row))).length;
   return {
     created,
     skipped,
     failed,
     errors: errors.slice(0, 5),
-    mode: "jira-live",
+    mode: source === "jira" ? "jira-live" : `${source}-jira-live`,
     total: rows.length,
     open,
     closed: rows.length - open,
+    keys,
   };
 }
 
@@ -318,7 +343,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
       summary: item.summary,
       description: adf(item.description),
       issuetype: { name: issueType() },
-      labels: [...item.labels, indexLabel(item.index)],
+      labels: [...item.labels],
       priority: { name: item.priority },
     },
   };
@@ -338,7 +363,22 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
   if (item.image_png && item.image_name) {
     await liveAttach(key, item.image_name, item.image_png);
   }
+  if (!item.open) await liveClose(key);
   return key;
+}
+
+async function liveClose(key: string): Promise<void> {
+  const path = `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`;
+  const listed = await liveRequest("GET", path);
+  if (listed.status >= 400 || !listed.parsed || typeof listed.parsed !== "object") return;
+  const transitions = Array.isArray((listed.parsed as { transitions?: unknown }).transitions)
+    ? ((listed.parsed as { transitions: { id?: string; name?: string }[] }).transitions)
+    : [];
+  const match = transitions.find((row) =>
+    CLOSED_STATUSES.has(String(row.name || "").trim().toLowerCase()),
+  );
+  if (!match?.id) return;
+  await liveRequest("POST", path, { payload: { transition: { id: match.id } } });
 }
 
 async function liveAttach(key: string, filename: string, png: Buffer): Promise<void> {
@@ -366,4 +406,9 @@ export function liveCounts(rows: DemoRecord[]): { total: number; open: number; c
   return { total: rows.length, open, closed: rows.length - open };
 }
 
-export { labelsOf as liveLabelsOf, statusOf as liveStatusOf, demoIndex as liveDemoIndex };
+export {
+  labelsOf as liveLabelsOf,
+  statusOf as liveStatusOf,
+  demoIndex as liveDemoIndex,
+  liveSourceOf,
+};

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,41 @@ def is_open(status: Any) -> bool:
 
 def index_label(index: int) -> str:
     return f"{DEMO_LABEL}-idx-{int(index)}"
+
+
+SYSTEM_PREFIX = {
+    "jira": "",
+    "sap": "[SAP] ",
+    "salesforce": "[Salesforce] ",
+    "servicenow": "[ServiceNow] ",
+    "zendesk": "[Zendesk] ",
+}
+
+
+def source_label(adapter: str) -> str:
+    return f"{DEMO_LABEL}-src-{adapter}"
+
+
+def source_index_label(adapter: str, index: int) -> str:
+    if adapter == "jira":
+        return index_label(index)
+    return f"{DEMO_LABEL}-{adapter}-idx-{int(index)}"
+
+
+def stamp_for_live(cases: list[GeneratedCase], adapter: str) -> list[GeneratedCase]:
+    """Tag template cases so SAP/Salesforce/etc. can live as labeled Jira issues."""
+    prefix = SYSTEM_PREFIX.get(adapter, f"[{adapter}] ")
+    stamped: list[GeneratedCase] = []
+    for case in cases:
+        labels = [DEMO_LABEL, source_label(adapter), source_index_label(adapter, case.index)]
+        labels.extend(
+            label
+            for label in case.labels
+            if label != DEMO_LABEL and not str(label).startswith(f"{DEMO_LABEL}-idx-")
+        )
+        summary = case.summary if (not prefix or case.summary.startswith(prefix)) else prefix + case.summary
+        stamped.append(replace(case, summary=summary, labels=labels))
+    return stamped
 
 
 @dataclass

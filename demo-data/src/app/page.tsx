@@ -7,6 +7,7 @@ const CHIPS = [
   "20 sap / jira / salesforce cases creation",
   "100 jira cases with logs, crm, images, evidence for 30",
   "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+  "create 35 sap tickets",
   "create 35 jira cases with P0",
   "create 12 servicenow incidents",
   "reset Meridian demo",
@@ -80,8 +81,9 @@ export default function Page() {
       text:
         "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk demo tickets in any wording.\n" +
         "Templates fill each case. No paid language model per ticket.\n" +
-        "For live Jira: enter Atlassian email + API token, click Save, then create.\n" +
-        "Other systems use dummy fixtures. Personal Meridian lab — not affiliated with GaussIQ.",
+        "Save Atlassian email + API token first. Create then opens labeled issues in that Jira project, " +
+        "including SAP-shaped tickets, so Meridian can list them after Connect Jira.\n" +
+        "Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
 
@@ -216,12 +218,13 @@ export default function Page() {
       <h1>Meridian labeled cases</h1>
       <p className="lede">
         Hosted create / reset / seed for tickets labeled <strong>meridian-demo</strong>. Jira,
-        Salesforce, SAP, ServiceNow, and Zendesk. Ask in any wording — counts, open/closed, P0,
-        logs, CRM, images, evidence. Stand-in product:{" "}
+        Salesforce, SAP, ServiceNow, and Zendesk. After Save, every system is opened as labeled
+        Jira issues in your project. Stand-in product:{" "}
         <a href={MERIDIAN} target="_blank" rel="noreferrer">
           meridian-4b89.apps.grok.bot
         </a>
-        . Live Jira uses the email and API token you enter here — not a Grok Build sign-in.
+        . Public visitors there still see the Helios sample desk. Signed-in Connect Jira (same site
+        and project) overlays those live issues. Not a Grok Build sign-in.
       </p>
       <form className="creds" onSubmit={onSave}>
         <label>
@@ -272,8 +275,8 @@ export default function Page() {
         </div>
       </form>
       <p className="hint">
-        Click <strong>Save</strong> after email and token. Then use reset / create / seed. Create
-        a token at{" "}
+        Click <strong>Save</strong> after email and token. Then <code>create 35 sap tickets</code>{" "}
+        writes 35 labeled Jira issues. Create a token at{" "}
         <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">
           id.atlassian.com
         </a>
