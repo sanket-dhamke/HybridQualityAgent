@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent import executor, meridian, rca_engine, security_engine
+from agent import executor, meridian, rca_engine, security_engine, ui_catalog
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 RECIPES = Path(__file__).resolve().parent / "recipes"
@@ -303,7 +303,8 @@ def fallback(question: str) -> dict[str, Any]:
                 "Live Meridian desk (personal lab, not affiliated with GaussIQ, "
                 "dummy tenant): how many cases are open, who is assigned, "
                 "who a ticket should go to, Sanket Dhamke assigned to which tickets, "
-                "whether another user should take some, user history/strength."
+                "whether another user should take some, user history/strength, "
+                "check alert is present on Meridian, how do I get to that alert."
             ),
             "metrics": None,
             "citations": [],
@@ -913,4 +914,12 @@ def meridian_rebalance(question: str) -> dict[str, Any]:
 
 def meridian_history(question: str) -> dict[str, Any]:
     return meridian.handle(question, "history")
+
+
+def ui_catalog_check(question: str) -> dict[str, Any]:
+    return ui_catalog.handle(question, "check")
+
+
+def ui_catalog_howto(question: str) -> dict[str, Any]:
+    return ui_catalog.handle(question, "howto")
 
