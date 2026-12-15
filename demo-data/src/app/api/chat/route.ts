@@ -1,3 +1,4 @@
+import { requireIdentity } from "../../../../cursor/identity";
 import { allowSameOriginWrite } from "@/lib/csrf";
 import { route } from "@/lib/demo-data/router";
 
@@ -7,7 +8,9 @@ export const maxDuration = 60;
 const MAX_QUESTION = 2000;
 
 export async function POST(request: Request) {
-  if (!allowSameOriginWrite(request)) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
+  if (!allowSameOriginWrite(request) && identity.kind !== "key") {
     return Response.json({ error: "Cross-site writes are blocked." }, { status: 403 });
   }
   let body: unknown;

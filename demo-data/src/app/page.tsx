@@ -78,9 +78,13 @@ export default function Page() {
       });
       const payload = (await response.json()) as ChatResult & { error?: string };
       if (!response.ok) {
+        const text =
+          response.status === 401
+            ? "Sign in to run create, reset, or seed."
+            : payload.error || "Request failed.";
         setMessages((current) => [
           ...current,
-          { role: "agent", text: payload.error || "Request failed.", error: payload.error },
+          { role: "agent", text, error: payload.error },
         ]);
         return;
       }
