@@ -4,8 +4,9 @@ import { sql } from "./db";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_HITS = 12;
 
-export async function allowChatBurst(ip: string): Promise<boolean> {
-  const rateKey = createHash("sha256").update(ip || "unknown").digest("hex").slice(0, 40);
+export async function allowChatBurst(visitorId: string): Promise<boolean> {
+  await sql("delete from chat_rate where window_start < now() - interval '1 hour'");
+  const rateKey = createHash("sha256").update(visitorId).digest("hex").slice(0, 40);
   const now = Date.now();
   const rows = await sql<{ window_start: string | Date; hits: number }>(
     "select window_start, hits from chat_rate where rate_key = $1",
@@ -25,10 +26,4 @@ export async function allowChatBurst(ip: string): Promise<boolean> {
   if (row.hits >= MAX_HITS) return false;
   await sql("update chat_rate set hits = hits + 1 where rate_key = $1", [rateKey]);
   return true;
-}
-
-export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for") || "";
-  const first = forwarded.split(",")[0]?.trim();
-  return first || request.headers.get("x-real-ip") || "unknown";
 }
