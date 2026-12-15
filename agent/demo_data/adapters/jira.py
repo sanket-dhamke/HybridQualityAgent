@@ -335,6 +335,7 @@ class JiraAdapter:
                 "description": _adf(case.description),
                 "issuetype": {"name": _issue_type()},
                 "labels": list(case.labels),
+                "priority": {"name": case.priority},
             }
         }
         status, body = self._live_request("POST", "/rest/api/3/issue", payload=payload)

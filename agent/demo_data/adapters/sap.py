@@ -88,7 +88,15 @@ class SapAdapter:
             "ID": str(8000000000 + case.index),
             "Name": case.summary,
             "ProcessingTypeCode": "SRRQ",
-            "ServicePriorityCode": {"High": "1", "Medium": "3", "Low": "7"}.get(case.priority, "3"),
+            "ServicePriorityCode": {
+                "Highest": "1",
+                "High": "1",
+                "Medium": "3",
+                "Low": "7",
+                "Lowest": "9",
+            }.get(case.priority, "3"),
+            "evidence_for": list(case.evidence_for),
+            "evidence_from": list(case.evidence_from),
             "UserStatus": user_status,
             "ServiceRequestUserLifeCycleStatusCode": user_status,
             "BuyerParty": {

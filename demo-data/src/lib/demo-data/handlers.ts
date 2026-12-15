@@ -72,6 +72,7 @@ export function formatResult(
   let headline: string;
   let fraction: string;
   const project = getJiraCreds()?.projectKey || "MER";
+  const batches = result.batches || [];
   if (intent === "reset") {
     const deleted = Number(result.deleted || 0);
     if (!result.ok) {
@@ -82,6 +83,12 @@ export function formatResult(
       headline = `${verdict}  reset Meridian demo (labeled ${deleted} removed from project ${project})`;
     }
     fraction = `${deleted} labeled`;
+  } else if (batches.length > 1) {
+    const names = batches.map((item) => item.adapter).join("/");
+    headline =
+      `${verdict}  ${intent} ${requested} ${names} cases ` +
+      `(${created} created, ${total} labeled)`;
+    fraction = `${created}/${requested}`;
   } else {
     headline =
       `${verdict}  ${intent} ${requested} ${result.adapter || "jira"} cases ` +
@@ -117,6 +124,19 @@ export function formatResult(
       (extras.length ? extras.join(", ") : "none") +
       `  comments/log/CRM/image flags=${extras.length ? "on" : "off"}`,
   );
+  if (result.priority) {
+    lines.push(`priority: ${result.priority} (P0 maps to Highest)`);
+  }
+  for (const batch of batches) {
+    const extra = `  extras=${(batch.extras || []).join(",") || "none"}`;
+    const evidence =
+      Number(batch.evidence_closed || 0) > 0
+        ? `  evidence: ${batch.evidence_closed} closed → ${batch.evidence_open} open`
+        : "";
+    lines.push(
+      `batch ${batch.adapter}: created ${batch.created}  open ${batch.open}  closed ${batch.closed}  ${batch.mode}${extra}${evidence}`,
+    );
+  }
   lines.push(
     `open: ${result.open || 0}  closed: ${result.closed || 0}  labeled total: ${total}`,
   );

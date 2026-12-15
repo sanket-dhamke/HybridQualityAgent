@@ -137,6 +137,17 @@ python -m agent.demo_data.reset
 
 The same four lines also work on `python -m agent`. Console answers are **PASS/FAIL + counts**.
 
+Free-form chat also works. Name Jira, Salesforce, SAP, ServiceNow, or Zendesk, plus counts, open/closed, P0–P3, logs/CRM/images, and evidence links. Examples:
+
+```
+20 sap / jira / salesforce cases creation
+100 jira cases with logs, crm, images, evidence for 30
+create 30 sap open, 20 sap closed, 5 closed evidence for 9 open
+create 35 jira cases with P0
+```
+
+Tickets are still filled from templates (no paid model per ticket). Salesforce, SAP, ServiceNow, and Zendesk are disk fixtures. Jira is live only when credentials are set.
+
 Hosted chat (same four lines, no CLI) lives in `demo-data/`. Local:
 
 ```bash

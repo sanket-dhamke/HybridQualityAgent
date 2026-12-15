@@ -15,7 +15,8 @@ Templates and deterministic generators fill each ticket. There is **no paid lang
 
 - **Live Jira** only when `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var are set. Issues are labeled `meridian-demo`. Tokens stay in the environment. Never commit them.
 - **Jira-like fixture** when those env vars are unset: Jira-shaped JSON on disk under `agent/demo_data/store/`.
-- **Salesforce-shaped** and **SAP-shaped** records are disk fixtures only. No Salesforce or SAP account is required.
+- **Salesforce-shaped**, **SAP-shaped**, **ServiceNow-shaped**, and **Zendesk-shaped** records are disk fixtures only. No those accounts are required.
+- Free-form chat can mix systems, set open vs closed counts, P0–P3, attach logs/CRM/images/evidence on a subset, and mark closed tickets as evidence for open tickets.
 
 Reset is idempotent and deletes **labeled `meridian-demo` records only**.
 

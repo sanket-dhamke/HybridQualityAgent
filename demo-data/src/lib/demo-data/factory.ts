@@ -39,6 +39,8 @@ export type GeneratedCase = {
   image_name: string | null;
   labels: string[];
   open: boolean;
+  evidence_for: number[];
+  evidence_from: number[];
 };
 
 function pick<T>(items: T[], index: number): T {
@@ -59,18 +61,39 @@ export function indexLabel(index: number): string {
   return `${DEMO_LABEL}-idx-${Math.trunc(index)}`;
 }
 
-export function generateCases(count: number, extras: string[] | null = null): GeneratedCase[] {
+export function generateCases(
+  count: number,
+  extras: string[] | null = null,
+  options?: {
+    extrasCount?: number | null;
+    priority?: string | null;
+    openCount?: number | null;
+    closedCount?: number | null;
+    evidenceClosed?: number;
+    evidenceOpen?: number;
+  },
+): GeneratedCase[] {
   const extraList = extras || [];
+  const openN = Number(options?.openCount || 0);
+  const closedN = Number(options?.closedCount || 0);
+  let total = Math.trunc(count);
+  if (openN || closedN) total = openN + closedN;
+  const blanket = extraList.filter((item) =>
+    options?.evidenceClosed || options?.evidenceOpen ? item !== "image" && item !== "evidence" : true,
+  );
+  const extrasCount = options?.extrasCount;
   const out: GeneratedCase[] = [];
-  for (let index = 1; index <= Math.trunc(count); index += 1) {
+  for (let index = 1; index <= total; index += 1) {
     const account = { ...pick(crmTmpl.accounts as Account[], index) };
     const summary = pick(casesTmpl.summaries, index).split("{n}").join(String(index));
     const symptom = pick(casesTmpl.symptoms, index);
     const repro = pick(casesTmpl.repro, index);
     const reporter = pick(casesTmpl.reporters, index);
     const assignee = pick(casesTmpl.assignees as (string | null)[], index);
-    const priority = pick(casesTmpl.priorities, index);
-    const status = statusFor(index);
+    const priority = options?.priority || pick(casesTmpl.priorities, index);
+    const status = openN || closedN ? (index <= openN ? "To Do" : "Done") : statusFor(index);
+    const extrasHere =
+      extrasCount != null && index > Number(extrasCount) ? [] : blanket;
     let description =
       `Dummy tenant case ${index} for Meridian demo data.\n` +
       `Account: ${account.name} (${account.account_number}).\n` +
@@ -79,7 +102,7 @@ export function generateCases(count: number, extras: string[] | null = null): Ge
       "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.\n" +
       "Filled from templates. No paid language model per ticket.";
     const comments: { author: string; body: string }[] = [];
-    if (extraList.includes("comments")) {
+    if (extrasHere.includes("comments")) {
       commentsTmpl.bodies.forEach((body, offset) => {
         const author =
           commentsTmpl.authors[(index + offset + 1) % commentsTmpl.authors.length];
@@ -93,7 +116,7 @@ export function generateCases(count: number, extras: string[] | null = null): Ge
       });
     }
     let logText: string | null = null;
-    if (extraList.includes("log")) {
+    if (extrasHere.includes("log")) {
       const second = index % 60;
       const ts = `2026-12-15T07:00:${String(second).padStart(2, "0")}Z`;
       logText = logsTmpl.lines
@@ -107,13 +130,16 @@ export function generateCases(count: number, extras: string[] | null = null): Ge
         )
         .join("\n");
     }
-    const crm = extraList.includes("crm") ? { ...account } : null;
+    const crm = extrasHere.includes("crm") ? { ...account } : null;
     if (crm) {
       description +=
         `\nCRM: account=${crm.name} industry=${crm.industry} ` +
         `region=${crm.region} tier=${crm.tier} contract=${crm.contract}`;
     }
-    const imagePng = extraList.includes("image") ? demoPngBytes(index) : null;
+    const imagePng =
+      extrasHere.includes("image") || extrasHere.includes("evidence")
+        ? demoPngBytes(index)
+        : null;
     const imageName = imagePng ? `meridian-demo-${index}.png` : null;
     out.push({
       index,
@@ -131,7 +157,61 @@ export function generateCases(count: number, extras: string[] | null = null): Ge
       image_name: imageName,
       labels: [DEMO_LABEL, indexLabel(index)],
       open: isOpen(status),
+      evidence_for: [],
+      evidence_from: [],
     });
+    if (priority === "Highest") out[out.length - 1].labels.push("p0");
+    if (extrasHere.includes("evidence")) {
+      const row = out[out.length - 1];
+      row.labels.push("evidence");
+      row.comments.push({
+        author: reporter,
+        body:
+          `Evidence pack on demo case ${index}. Screenshot attached. ` +
+          "Dummy tenant — not a production record.",
+      });
+    }
   }
+  attachEvidenceLinks(out, Number(options?.evidenceClosed || 0), Number(options?.evidenceOpen || 0));
   return out;
+}
+
+function attachEvidenceLinks(
+  cases: GeneratedCase[],
+  evidenceClosed: number,
+  evidenceOpen: number,
+): void {
+  if (!evidenceClosed || !evidenceOpen || !cases.length) return;
+  const openIdx = cases.filter((row) => row.open).map((row) => row.index);
+  const closedIdx = cases.filter((row) => !row.open).map((row) => row.index);
+  if (!openIdx.length || !closedIdx.length) return;
+  const evOpen = openIdx.slice(0, Math.min(evidenceOpen, openIdx.length));
+  const evClosed = closedIdx.slice(0, Math.min(evidenceClosed, closedIdx.length));
+  const byIndex = new Map(cases.map((row) => [row.index, row]));
+  evOpen.forEach((openI, offset) => {
+    const closedI = evClosed[offset % evClosed.length];
+    byIndex.get(closedI)?.evidence_for.push(openI);
+    byIndex.get(openI)?.evidence_from.push(closedI);
+  });
+  for (const row of cases) {
+    if (row.evidence_for.length) {
+      row.labels.push("evidence");
+      for (const target of row.evidence_for) row.labels.push(`evidence-for-idx-${target}`);
+      if (!row.image_png) {
+        row.image_png = demoPngBytes(row.index);
+        row.image_name = `meridian-demo-evidence-${row.index}.png`;
+      }
+      row.comments.push({
+        author: row.reporter,
+        body: `Closed case ${row.index} is evidence for open demo indexes ${row.evidence_for.join(", ")}.`,
+      });
+    }
+    if (row.evidence_from.length) {
+      row.comments.push({
+        author: row.reporter,
+        body: `Open case ${row.index} has evidence from closed demo indexes ${row.evidence_from.join(", ")}.`,
+      });
+      for (const source of row.evidence_from) row.labels.push(`evidence-from-idx-${source}`);
+    }
+  }
 }

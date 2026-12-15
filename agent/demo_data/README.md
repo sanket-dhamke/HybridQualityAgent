@@ -34,7 +34,18 @@ Tokens never go in git. Reset is idempotent and ignores unlabeled records.
 
 Stand-in: https://meridian-4b89.apps.grok.bot/ Dummy tenant. Not a GaussIQ clone.
 
-Hosted chat (same four lines, no CLI): `demo-data/` in this repo.
+Hosted chat (same four lines plus free-form, no CLI): `demo-data/` in this repo.
+
+Free-form examples (Jira, Salesforce, SAP, plus ServiceNow and Zendesk fixtures):
+
+```
+20 sap / jira / salesforce cases creation
+100 jira cases with logs, crm, images, evidence for 30
+create 30 sap open, 20 sap closed, 5 closed evidence for 9 open
+create 35 jira cases with P0
+create 12 servicenow incidents
+make 8 zendesk tickets with comments
+```
 
 ## Cost
 

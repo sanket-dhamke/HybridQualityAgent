@@ -1,4 +1,5 @@
 import { DEMO_LABEL, type GeneratedCase, isOpen } from "./factory";
+import type { AdapterName } from "./parse";
 import {
   jiraLiveConfigured,
   liveEnsure,
@@ -166,7 +167,12 @@ function toSap(item: GeneratedCase): DemoRecord {
     ID: String(8000000000 + item.index),
     Name: item.summary,
     ProcessingTypeCode: "SRRQ",
-    ServicePriorityCode: { High: "1", Medium: "3", Low: "7" }[item.priority] || "3",
+    ServicePriorityCode:
+      ({ Highest: "1", High: "1", Medium: "3", Low: "7", Lowest: "9" } as Record<string, string>)[
+        item.priority
+      ] || "3",
+    evidence_for: [...item.evidence_for],
+    evidence_from: [...item.evidence_from],
     UserStatus: userStatus,
     ServiceRequestUserLifeCycleStatusCode: userStatus,
     BuyerParty: {
@@ -181,6 +187,87 @@ function toSap(item: GeneratedCase): DemoRecord {
     CRM: item.crm,
     labels: [...item.labels],
     demo_index: item.index,
+  };
+}
+
+function toServiceNow(item: GeneratedCase): DemoRecord {
+  const account = item.crm || item.account;
+  const notes = item.comments.map((entry) => entry.body);
+  if (item.log_text) notes.push("[work log]\n" + item.log_text);
+  const attachments = [];
+  if (item.image_name) {
+    attachments.push({
+      file_name: item.image_name,
+      content_type: "image/png",
+      pngBase64: item.image_png ? item.image_png.toString("base64") : "",
+    });
+  }
+  const state = { "To Do": "1", "In Progress": "2", Done: "7" }[item.status] || "1";
+  const stateName = { "To Do": "New", "In Progress": "In Progress", Done: "Closed" }[item.status] ||
+    (item.open ? "New" : "Closed");
+  const priority = { Highest: "1", High: "2", Medium: "3", Low: "4", Lowest: "5" }[item.priority] || "3";
+  return {
+    number: `INC${String(1000000 + item.index).padStart(7, "0")}`,
+    short_description: item.summary,
+    description: item.description,
+    state,
+    state_name: stateName,
+    priority,
+    caller_id: item.reporter,
+    assigned_to: item.assignee || "Unassigned",
+    company: account.name,
+    work_notes: notes,
+    attachments,
+    CRM: item.crm,
+    labels: [...item.labels],
+    demo_index: item.index,
+    evidence_for: [...item.evidence_for],
+    evidence_from: [...item.evidence_from],
+  };
+}
+
+function toZendesk(item: GeneratedCase): DemoRecord {
+  const account = item.crm || item.account;
+  const comments = item.comments.map((entry) => ({
+    author_id: entry.author,
+    body: entry.body,
+    public: true,
+  }));
+  if (item.log_text) {
+    comments.push({
+      author_id: item.reporter,
+      body: "[work log]\n" + item.log_text,
+      public: false,
+    });
+  }
+  const attachments = [];
+  if (item.image_name) {
+    attachments.push({
+      file_name: item.image_name,
+      content_type: "image/png",
+      pngBase64: item.image_png ? item.image_png.toString("base64") : "",
+    });
+  }
+  return {
+    id: 20000 + item.index,
+    subject: item.summary,
+    description: item.description,
+    status: { "To Do": "open", "In Progress": "pending", Done: "closed" }[item.status] ||
+      (item.open ? "open" : "closed"),
+    priority: { Highest: "urgent", High: "high", Medium: "normal", Low: "low", Lowest: "low" }[
+      item.priority
+    ] || "normal",
+    requester: item.reporter,
+    assignee: item.assignee || "Unassigned",
+    organization: account.name,
+    tags: [...item.labels],
+    labels: [...item.labels],
+    comments,
+    attachments,
+    CRM: item.crm,
+    demo_index: item.index,
+    evidence_for: [...item.evidence_for],
+    evidence_from: [...item.evidence_from],
   };
 }
 
@@ -203,7 +290,7 @@ export async function jiraCounts(): Promise<{ total: number; open: number; close
   return { total: rows.length, open, closed: rows.length - open };
 }
 
-export async function resetLabeled(adapter: "jira" | "salesforce" | "sap"): Promise<ResetResult> {
+export async function resetLabeled(adapter: AdapterName): Promise<ResetResult> {
   if (adapter === "jira" && jiraLiveConfigured()) {
     return liveReset();
   }
@@ -213,50 +300,58 @@ export async function resetLabeled(adapter: "jira" | "salesforce" | "sap"): Prom
   return {
     deleted: rows.length - kept.length,
     remaining_labeled: 0,
-    mode:
-      adapter === "jira"
-        ? "jira-fixture"
-        : adapter === "salesforce"
-          ? "salesforce-fixture"
-          : "sap-fixture",
+    mode: `${adapter}-fixture`,
   };
 }
 
 export async function resetAll(): Promise<Record<string, ResetResult>> {
-  return {
-    jira: await resetLabeled("jira"),
-    salesforce: await resetLabeled("salesforce"),
-    sap: await resetLabeled("sap"),
-  };
+  const out: Record<string, ResetResult> = {};
+  for (const name of ["jira", "salesforce", "sap", "servicenow", "zendesk"] as AdapterName[]) {
+    out[name] = await resetLabeled(name);
+  }
+  return out;
 }
 
 export async function snapshotCounts(): Promise<{ open: number; closed: number; total: number }> {
-  const [jira, salesforce, sap] = await Promise.all([
-    adapterCounts("jira"),
-    adapterCounts("salesforce"),
-    adapterCounts("sap"),
-  ]);
-  return {
-    open: jira.open + salesforce.open + sap.open,
-    closed: jira.closed + salesforce.closed + sap.closed,
-    total: jira.total + salesforce.total + sap.total,
-  };
+  const parts = await Promise.all(
+    (["jira", "salesforce", "sap", "servicenow", "zendesk"] as AdapterName[]).map((name) =>
+      adapterCounts(name),
+    ),
+  );
+  return parts.reduce(
+    (sum, item) => ({
+      open: sum.open + item.open,
+      closed: sum.closed + item.closed,
+      total: sum.total + item.total,
+    }),
+    { open: 0, closed: 0, total: 0 },
+  );
 }
 
 async function adapterCounts(
-  adapter: "jira" | "salesforce" | "sap",
+  adapter: AdapterName,
 ): Promise<{ total: number; open: number; closed: number }> {
   if (adapter === "jira") return jiraCounts();
   const rows = (await loadRecords(adapter)).filter((row) => labelsOf(row).includes(DEMO_LABEL));
   const open = rows.filter((row) => {
     if (adapter === "salesforce") return isOpen(row.Status);
+    if (adapter === "servicenow") return isOpen(row.state_name || row.state);
+    if (adapter === "zendesk") return isOpen(row.status);
     return isOpen(row.UserStatus || row.ServiceRequestUserLifeCycleStatusCode);
   }).length;
   return { total: rows.length, open, closed: rows.length - open };
 }
 
+function toRecord(adapter: AdapterName, item: GeneratedCase): DemoRecord {
+  if (adapter === "jira") return toJiraFixture(item);
+  if (adapter === "salesforce") return toSalesforce(item);
+  if (adapter === "servicenow") return toServiceNow(item);
+  if (adapter === "zendesk") return toZendesk(item);
+  return toSap(item);
+}
+
 export async function ensureCases(
-  adapter: "jira" | "salesforce" | "sap",
+  adapter: AdapterName,
   cases: GeneratedCase[],
   replace: boolean,
 ): Promise<AdapterResult> {
@@ -279,9 +374,7 @@ export async function ensureCases(
       skipped += 1;
       continue;
     }
-    if (adapter === "jira") rows.push(toJiraFixture(item));
-    else if (adapter === "salesforce") rows.push(toSalesforce(item));
-    else rows.push(toSap(item));
+    rows.push(toRecord(adapter, item));
     created += 1;
   }
   await saveRecords(adapter, rows);
@@ -290,12 +383,7 @@ export async function ensureCases(
     created,
     skipped,
     failed: 0,
-    mode:
-      adapter === "jira"
-        ? "jira-fixture"
-        : adapter === "salesforce"
-          ? "salesforce-fixture"
-          : "sap-fixture",
+    mode: adapter === "jira" ? "jira-fixture" : `${adapter}-fixture`,
     ...counts,
   };
 }

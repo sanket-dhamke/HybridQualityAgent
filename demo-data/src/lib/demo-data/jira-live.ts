@@ -319,6 +319,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
       description: adf(item.description),
       issuetype: { name: issueType() },
       labels: [...item.labels, indexLabel(item.index)],
+      priority: { name: item.priority },
     },
   };
   const { status, parsed } = await liveRequest("POST", "/rest/api/3/issue", { payload });

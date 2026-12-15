@@ -377,3 +377,100 @@ def test_cli_demo_data_agent(demo_store) -> None:
     assert result["metrics"]["verdict"] == "PASS"
     assert result["metrics"]["created"] == 100
     assert result["answer"].startswith("PASS")
+
+
+def test_parse_mixed_sap_jira_salesforce() -> None:
+    spec = parse_request(">20 sap /jira/ salesforce cases creation")
+    assert spec["adapter"] == "mixed"
+    assert spec["count"] == 60
+    assert [row["adapter"] for row in spec["batches"]] == ["sap", "jira", "salesforce"]
+    assert all(row["count"] == 20 for row in spec["batches"])
+
+
+def test_parse_jira_extras_subset_and_p0() -> None:
+    rich = parse_request(
+        ">100 jira cases with logs , crm , images , and evidances must be there for 30 cases out of this"
+    )
+    assert rich["count"] == 100
+    assert rich["extras_count"] == 30
+    assert "evidence" in rich["extras"]
+    assert "log" in rich["extras"]
+    p0 = parse_request(">create 35 jira cases with P0 status")
+    assert p0["count"] == 35
+    assert p0["priority"] == "Highest"
+    assert p0["batches"][0]["priority"] == "Highest"
+
+
+def test_parse_sap_open_closed_evidence() -> None:
+    spec = parse_request(
+        ">create 30 sap cases in open state , 20 sap closed , out of close 5 cases are evidance for 9 open cases"
+    )
+    batch = spec["batches"][0]
+    assert batch["adapter"] == "sap"
+    assert batch["open_count"] == 30
+    assert batch["closed_count"] == 20
+    assert batch["count"] == 50
+    assert batch["evidence_closed"] == 5
+    assert batch["evidence_open"] == 9
+
+
+def test_mixed_create_writes_three_adapters(demo_store) -> None:
+    result = demo_route("20 sap /jira/ salesforce cases creation")
+    assert result["metrics"]["verdict"] == "PASS"
+    assert result["metrics"]["created"] == 60
+    assert len(load_json(demo_store / "sap_incidents.json")) == 20
+    assert len(load_json(demo_store / "jira_cases.json")) == 20
+    assert len(load_json(demo_store / "salesforce_cases.json")) == 20
+
+
+def test_jira_p0_and_subset_evidence(demo_store) -> None:
+    result = demo_route("create 35 jira cases with P0 status")
+    assert result["metrics"]["verdict"] == "PASS"
+    rows = load_json(demo_store / "jira_cases.json")
+    assert len(rows) == 35
+    assert all(row["fields"]["priority"]["name"] == "Highest" for row in rows)
+    assert "p0" in rows[0]["fields"]["labels"]
+
+    demo_store.joinpath("jira_cases.json").write_text("[]\n", encoding="utf-8")
+    rich = demo_route(
+        "100 jira cases with logs, crm, images, and evidances must be there for 30 cases out of this"
+    )
+    assert rich["metrics"]["created"] == 100
+    rows = load_json(demo_store / "jira_cases.json")
+    with_png = [row for row in rows if row["fields"].get("attachment")]
+    assert len(with_png) == 30
+    assert any(
+        "Evidence pack" in item["body"] for item in with_png[0]["fields"]["comment"]["comments"]
+    )
+
+
+def test_sap_open_closed_evidence_links(demo_store) -> None:
+    result = demo_route(
+        "create 30 sap cases in open state, 20 sap closed, out of close 5 cases are evidance for 9 open cases"
+    )
+    assert result["metrics"]["verdict"] == "PASS"
+    rows = load_json(demo_store / "sap_incidents.json")
+    assert len(rows) == 50
+    open_rows = [row for row in rows if row["UserStatus"] == "Open"]
+    closed_rows = [row for row in rows if row["UserStatus"] == "Completed"]
+    assert len(open_rows) == 30
+    assert len(closed_rows) == 20
+    evidenced = [row for row in closed_rows if row.get("evidence_for")]
+    assert len(evidenced) == 5
+    linked_open = {idx for row in evidenced for idx in row["evidence_for"]}
+    assert len(linked_open) == 9
+    assert any(row.get("evidence_from") for row in open_rows)
+
+
+def test_servicenow_and_zendesk_fixtures(demo_store) -> None:
+    snow = demo_route("create 12 servicenow incidents")
+    assert snow["metrics"]["created"] == 12
+    assert "servicenow-fixture" in snow["answer"]
+    incidents = load_json(demo_store / "servicenow_incidents.json")
+    assert incidents[0]["number"].startswith("INC")
+
+    zd = demo_route("make 8 zendesk tickets with comments")
+    assert zd["metrics"]["created"] == 8
+    tickets = load_json(demo_store / "zendesk_tickets.json")
+    assert tickets[0]["status"] in {"open", "pending", "closed"}
+    assert tickets[0]["comments"]

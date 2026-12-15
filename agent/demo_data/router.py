@@ -12,12 +12,19 @@ from typing import Any
 
 from agent.demo_data import handlers
 from agent.demo_data.engine import LAB_NOTE
+from agent.demo_data.parse import looks_like_demo_request, parse_request
 
 DEMO_DATA_CHIPS = [
     "create 100 Jira-like cases",
     "create 20 cases with comments, log, CRM, image",
     "reset Meridian demo",
     "seed 50 cases then show open count",
+    "20 sap / jira / salesforce cases creation",
+    "100 jira cases with logs, crm, images, evidence for 30",
+    "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+    "create 35 jira cases with P0",
+    "create 12 servicenow incidents",
+    "make 8 zendesk tickets with comments",
 ]
 
 DEMO_DATA_QUESTION_BANK = [
@@ -72,10 +79,12 @@ DEMO_DATA_RULES: list[dict[str, Any]] = [
             "create jira-like",
         ],
         "regex": [
-            r"\bcreate\s+\d+\s+(?:jira[- ]like\s+|salesforce\s+|sfdc\s+|sap\s+)?(?:cases?|tickets?)\b",
-            r"\bcreate\s+\d+\s+.+\b(?:cases?|tickets?)\b",
-            r"\bmake\s+\d+\s+(?:cases?|tickets?)\b",
-            r"\bgenerate\s+\d+\s+(?:cases?|tickets?)\b",
+            r"\bcreate\s+\d+\s+(?:jira[- ]like\s+|salesforce\s+|sfdc\s+|sap\s+|servicenow\s+|zendesk\s+)?(?:cases?|tickets?|incidents?)\b",
+            r"\bcreate\s+\d+\s+.+\b(?:cases?|tickets?|incidents?)\b",
+            r"\bmake\s+\d+\s+(?:cases?|tickets?|incidents?)\b",
+            r"\bgenerate\s+\d+\s+(?:cases?|tickets?|incidents?)\b",
+            r"\d+\s+(?:sap|jira|salesforce|sfdc|servicenow|service\s*now|zendesk)",
+            r"\b(?:cases?|tickets?|incidents?)\s+creation\b",
         ],
     },
 ]
@@ -131,6 +140,14 @@ def route(question: str) -> dict[str, Any]:
         result["question"] = text
         return result
     rule = _match_rule(text)
+    if rule is None and looks_like_demo_request(text):
+        spec = parse_request(text)
+        if spec["intent"] == "reset":
+            rule = DEMO_DATA_RULES[0]
+        elif spec["intent"] == "seed":
+            rule = DEMO_DATA_RULES[1]
+        else:
+            rule = DEMO_DATA_RULES[2]
     if rule is None:
         return fallback(text)
     result = rule["handler"](text)

@@ -11,6 +11,22 @@ export const MERIDIAN_BASE_URL = (
   process.env.MERIDIAN_BASE_URL || "https://meridian-4b89.apps.grok.bot"
 ).replace(/\/+$/, "");
 
+export type EngineBatchResult = {
+  adapter: string;
+  mode: string;
+  count: number;
+  created: number;
+  skipped: number;
+  failed: number;
+  open: number;
+  closed: number;
+  total: number;
+  extras: string[];
+  priority?: string | null;
+  evidence_closed?: number;
+  evidence_open?: number;
+};
+
 export type EngineResult = {
   ok: boolean;
   intent: string;
@@ -30,6 +46,8 @@ export type EngineResult = {
   live_jira: boolean;
   cost: string;
   show_open_count?: boolean;
+  batches?: EngineBatchResult[];
+  priority?: string | null;
 };
 
 function costLine(count: number): string {
@@ -79,9 +97,7 @@ export async function runRequest(
   const intent = spec.intent;
   const adapterName = spec.adapter;
   const extras = spec.extras;
-  const count = jiraLiveConfigured()
-    ? Math.min(spec.count, LIVE_MAX_CASES)
-    : spec.count;
+  const count = spec.count;
 
   if (intent === "reset") {
     try {
@@ -118,43 +134,113 @@ export async function runRequest(
     }
   }
 
-  const cases = generateCases(count, extras);
+  const batches = spec.batches.length
+    ? spec.batches
+    : [
+        {
+          adapter: adapterName === "mixed" ? "jira" : adapterName,
+          count,
+          extras,
+          extras_count: spec.extras_count,
+          priority: spec.priority,
+          open_count: 0,
+          closed_count: 0,
+          evidence_closed: 0,
+          evidence_open: 0,
+        },
+      ];
   const replace = intent === "seed";
   let deleted = 0;
   let wipe: Record<string, unknown> = {};
+  const batchResults: EngineBatchResult[] = [];
+  const modes: string[] = [];
+  let created = 0;
+  let skipped = 0;
+  let failed = 0;
+  const errors: string[] = [];
   try {
     if (replace) {
-      if (adapterName === "jira") {
+      const names = new Set(batches.map((item) => item.adapter));
+      if (names.has("jira")) {
         wipe = await resetAll();
       } else {
-        wipe = { [adapterName]: await resetLabeled(adapterName) };
+        for (const name of names) {
+          wipe[name] = await resetLabeled(name);
+        }
       }
       deleted = Object.values(wipe).reduce((sum: number, item) => {
         const row = item as { deleted?: number };
         return sum + Number(row.deleted || 0);
       }, 0);
     }
-    const result = await ensureCases(adapterName, cases, false);
-    const failed = Number(result.failed || 0);
+    for (const batch of batches) {
+      const batchCount =
+        batch.adapter === "jira" && jiraLiveConfigured()
+          ? Math.min(batch.count, LIVE_MAX_CASES)
+          : batch.count;
+      const shaped = Boolean(
+        batch.open_count ||
+          batch.closed_count ||
+          batch.priority ||
+          batch.extras_count ||
+          batch.evidence_closed,
+      );
+      if (!replace && shaped) {
+        await resetLabeled(batch.adapter);
+      }
+      const cases = generateCases(batchCount, batch.extras.length ? batch.extras : extras, {
+        extrasCount: batch.extras_count,
+        priority: batch.priority || spec.priority,
+        openCount: batch.open_count || null,
+        closedCount: batch.closed_count || null,
+        evidenceClosed: batch.evidence_closed,
+        evidenceOpen: batch.evidence_open,
+      });
+      const result = await ensureCases(batch.adapter, cases, false);
+      created += Number(result.created || 0);
+      skipped += Number(result.skipped || 0);
+      failed += Number(result.failed || 0);
+      errors.push(...(result.errors || []));
+      modes.push(result.mode || (batch.adapter === "jira" ? jiraMode() : `${batch.adapter}-fixture`));
+      batchResults.push({
+        adapter: batch.adapter,
+        mode: result.mode,
+        count: batchCount,
+        created: Number(result.created || 0),
+        skipped: Number(result.skipped || 0),
+        failed: Number(result.failed || 0),
+        open: Number(result.open || 0),
+        closed: Number(result.closed || 0),
+        total: Number(result.total || 0),
+        extras: batch.extras,
+        priority: batch.priority,
+        evidence_closed: batch.evidence_closed,
+        evidence_open: batch.evidence_open,
+      });
+    }
+    const snapshot = await snapshotCounts();
+    const uniqueModes = [...new Set(modes)];
     return {
       ok: failed === 0,
       intent,
       adapter: adapterName,
-      mode: result.mode || (adapterName === "jira" ? jiraMode() : `${adapterName}-fixture`),
+      mode: uniqueModes.length === 1 ? uniqueModes[0] : "mixed",
       count,
       extras,
-      created: Number(result.created || 0),
-      skipped: Number(result.skipped || 0),
+      created,
+      skipped,
       failed,
       deleted,
-      open: Number(result.open || 0),
-      closed: Number(result.closed || 0),
-      total: Number(result.total || 0),
+      open: snapshot.open,
+      closed: snapshot.closed,
+      total: snapshot.total,
       wipe,
-      errors: result.errors || [],
-      live_jira: result.mode === "jira-live",
+      errors: errors.slice(0, 8),
+      live_jira: modes.includes("jira-live"),
       cost: costLine(count),
       show_open_count: Boolean(spec.show_open_count),
+      batches: batchResults,
+      priority: spec.priority,
     };
   } catch (error) {
     return fail({

@@ -57,9 +57,17 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
     requested = int(result.get("count") or 0)
     created = int(result.get("created") or 0)
     total = int(result.get("total") or 0)
+    batches = result.get("batches") or []
     if intent == "reset":
         headline = f"{verdict}  reset Meridian demo (labeled {result.get('deleted') or 0} removed)"
         fraction = f"{result.get('deleted') or 0} labeled"
+    elif len(batches) > 1:
+        names = "/".join(str(item.get("adapter")) for item in batches)
+        headline = (
+            f"{verdict}  {intent} {requested} {names} cases "
+            f"({created} created, {total} labeled)"
+        )
+        fraction = f"{created}/{requested}"
     else:
         headline = (
             f"{verdict}  {intent} {requested} {result.get('adapter') or 'jira'} cases "
@@ -91,6 +99,20 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         + (", ".join(extras) if extras else "none")
         + f"  comments/log/CRM/image flags={'on' if extras else 'off'}"
     )
+    if result.get("priority"):
+        lines.append(f"priority: {result.get('priority')} (P0 maps to Highest)")
+    for batch in batches:
+        extra = f"  extras={','.join(batch.get('extras') or []) or 'none'}"
+        ev = ""
+        if int(batch.get("evidence_closed") or 0):
+            ev = (
+                f"  evidence: {batch.get('evidence_closed')} closed → "
+                f"{batch.get('evidence_open')} open"
+            )
+        lines.append(
+            f"batch {batch.get('adapter')}: created {batch.get('created')}  "
+            f"open {batch.get('open')}  closed {batch.get('closed')}  {batch.get('mode')}{extra}{ev}"
+        )
     lines.append(
         f"open: {result.get('open') or 0}  closed: {result.get('closed') or 0}  "
         f"labeled total: {total}"

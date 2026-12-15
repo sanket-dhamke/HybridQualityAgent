@@ -4,7 +4,11 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 const CHIPS = [
   "create 100 Jira-like cases",
-  "create 20 cases with comments, log, CRM, image",
+  "20 sap / jira / salesforce cases creation",
+  "100 jira cases with logs, crm, images, evidence for 30",
+  "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+  "create 35 jira cases with P0",
+  "create 12 servicenow incidents",
   "reset Meridian demo",
   "seed 50 cases then show open count",
 ];
@@ -74,10 +78,10 @@ export default function Page() {
     {
       role: "agent",
       text:
-        "This chat only routes create / reset / seed for labeled meridian-demo tickets.\n" +
+        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk demo tickets in any wording.\n" +
         "Templates fill each case. No paid language model per ticket.\n" +
-        "Enter Atlassian email + API token, click Save, then reset or create.\n" +
-        "Dummy tenant. Personal Meridian lab — not affiliated with GaussIQ.",
+        "For live Jira: enter Atlassian email + API token, click Save, then create.\n" +
+        "Other systems use dummy fixtures. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
 
@@ -211,8 +215,9 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Hosted create / reset / seed for tickets labeled <strong>meridian-demo</strong>. Same
-        four chat lines as <code>python -m agent.demo_data</code>. Stand-in product:{" "}
+        Hosted create / reset / seed for tickets labeled <strong>meridian-demo</strong>. Jira,
+        Salesforce, SAP, ServiceNow, and Zendesk. Ask in any wording — counts, open/closed, P0,
+        logs, CRM, images, evidence. Stand-in product:{" "}
         <a href={MERIDIAN} target="_blank" rel="noreferrer">
           meridian-4b89.apps.grok.bot
         </a>
