@@ -303,7 +303,10 @@ def fallback(question: str) -> dict[str, Any]:
                 "Live Meridian desk (personal lab, not affiliated with GaussIQ, "
                 "dummy tenant): how many cases are open, who is assigned, "
                 "who a ticket should go to, Sanket Dhamke assigned to which tickets, "
-                "whether another user should take some, user history/strength."
+                "whether another user should take some, user history/strength. "
+                "Demo-data agent (separate from UI catalog): create 100 Jira-like cases, "
+                "create 20 cases with comments, log, CRM, image, reset Meridian demo, "
+                "seed 50 cases then show open count."
             ),
             "metrics": None,
             "citations": [],

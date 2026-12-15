@@ -1,0 +1,36 @@
+{
+  "accounts": [
+    {
+      "name": "Helios North",
+      "industry": "Retail",
+      "region": "NA",
+      "tier": "Gold",
+      "account_number": "HN-1001",
+      "contract": "Dummy-2026-A"
+    },
+    {
+      "name": "Atlas Harbor",
+      "industry": "Logistics",
+      "region": "EU",
+      "tier": "Silver",
+      "account_number": "AH-2044",
+      "contract": "Dummy-2026-B"
+    },
+    {
+      "name": "Northwind Labs",
+      "industry": "Healthcare",
+      "region": "NA",
+      "tier": "Gold",
+      "account_number": "NL-3310",
+      "contract": "Dummy-2026-C"
+    },
+    {
+      "name": "Cedar Transit",
+      "industry": "Transportation",
+      "region": "APAC",
+      "tier": "Bronze",
+      "account_number": "CT-1188",
+      "contract": "Dummy-2026-D"
+    }
+  ]
+}

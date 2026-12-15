@@ -1,0 +1,36 @@
+{
+  "note": "Deterministic Meridian dummy-tenant templates. Not a paid model. Not affiliated with GaussIQ.",
+  "summaries": [
+    "TLS handshake timeout on edge node {n}",
+    "Search index lag after ingest wave {n}",
+    "Session cookie dropped on dashboard refresh {n}",
+    "Open-case widget shows stale count {n}",
+    "Comment thread missing latest engineer note {n}",
+    "Attachment preview blank for PNG {n}",
+    "Assignee roster lists Unassigned after reconnect {n}",
+    "Closed-case filter still shows To Do {n}",
+    "CRM account name truncated on case header {n}",
+    "Work log timestamp skew vs ticket clock {n}"
+  ],
+  "symptoms": [
+    "handshake timeout after 10s",
+    "search hits lag the source by several minutes",
+    "session cookie is missing after refresh",
+    "open count does not match the live queue",
+    "latest comment is not in the thread",
+    "PNG preview renders empty",
+    "assignee is blank after Connect",
+    "closed tickets leak into the open list",
+    "account name cuts off at 12 characters",
+    "work-log time is 5 minutes behind"
+  ],
+  "repro": [
+    "Open the dummy tenant, connect the ticketing adapter, reload the case.",
+    "Create a comment, wait 15s, reopen the case.",
+    "Attach the demo PNG, open the preview pane.",
+    "Toggle open vs closed on the queue widget."
+  ],
+  "reporters": ["Priya Nair", "Alex Romero", "Jordan Blake", "Sam Okonkwo"],
+  "assignees": ["Sanket Dhamke", "Priya Nair", "Alex Romero", null],
+  "priorities": ["High", "Medium", "Medium", "Low"]
+}

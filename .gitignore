@@ -9,3 +9,5 @@ htmlcov/
 .env
 .idea/
 .vscode/
+agent/demo_data/store/*.json
+agent/demo_data/store/images/

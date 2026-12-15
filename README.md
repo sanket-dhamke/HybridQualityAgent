@@ -60,12 +60,48 @@ CLI:
 python -m agent "Which pods are crashing or restarting after OOM?"
 ```
 
+## Meridian demo-data agent (separate)
+
+A **separate** hybrid agent whose only job is labeled Meridian demo tickets. It is not mixed into UI verification, Playwright, or the UI step catalog.
+
+Exact chat lines:
+
+```
+create 100 Jira-like cases
+create 20 cases with comments, log, CRM, image
+reset Meridian demo
+seed 50 cases then show open count
+```
+
+```bash
+python -m agent.demo_data "create 100 Jira-like cases"
+python -m agent.demo_data "create 20 cases with comments, log, CRM, image"
+python -m agent.demo_data "reset Meridian demo"
+python -m agent.demo_data "seed 50 cases then show open count"
+python -m agent.demo_data.reset
+```
+
+The same four lines also work on `python -m agent`. Console answers are **PASS/FAIL + counts**.
+
+Rules and templates fill every ticket. **No paid language model per ticket.** Eric’s cost bar: about **2 cents** of CPU to stamp 100 cases vs **$6–7** if a model wrote each one.
+
+| Mode | When | What happens |
+| --- | --- | --- |
+| Live Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var are set | Create/delete issues labeled `meridian-demo` only. Token stays in the environment, never git. |
+| Jira-like fixture | any of those unset | Jira-shaped JSON under `agent/demo_data/store/` |
+| Salesforce / SAP | chat names them, or a full demo reset | Disk fixtures only. No Salesforce or SAP account. |
+
+Reset is **idempotent** and touches **labeled `meridian-demo` records only**. Stand-in product: https://meridian-4b89.apps.grok.bot/ Dummy tenant. Not a GaussIQ clone. Dummy customer names only.
+
+Details: `agent/demo_data/README.md` and `agent/kb/demo_data.md`.
+
 Lab login in fixtures is fictional `emuser` / `empass`. Charts, asset counts, and ingest runs are simulated.
 
 ## Layout
 
 - `agent/` — router, handlers, RCA engine, security engine, KB, recipes, fixtures
-- `tests/` — pytest for routing, RCA, security, and app health
+- `agent/demo_data/` — separate create/reset/seed agent (templates, adapters, reset)
+- `tests/` — pytest for routing, RCA, security, app health, and demo-data factory/reset
 - `requirements.txt` — pytest
 
 ## Honesty

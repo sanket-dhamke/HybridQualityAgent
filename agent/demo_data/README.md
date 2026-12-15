@@ -1,0 +1,39 @@
+# Meridian demo-data agent
+
+Separate hybrid agent. **Only** job: create N cases and reset/seed labeled Meridian demo data from chat. Not the UI-verification catalog. Not Playwright.
+
+Templates + deterministic generators. **No paid LLM per ticket.**
+
+## Exact chat lines
+
+```
+create 100 Jira-like cases
+create 20 cases with comments, log, CRM, image
+reset Meridian demo
+seed 50 cases then show open count
+```
+
+```bash
+python -m agent.demo_data "create 100 Jira-like cases"
+python -m agent.demo_data.reset
+# same four lines also work on the main router:
+python -m agent "seed 50 cases then show open count"
+```
+
+Console answer is **PASS/FAIL + counts** (created, open, closed, labeled total).
+
+## Live Jira vs fixture
+
+| Mode | When | What happens |
+| --- | --- | --- |
+| Live Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var are all set | Create/delete issues labeled `meridian-demo` only |
+| Jira-like fixture | any of those unset | Jira-shaped JSON in `agent/demo_data/store/` |
+| Salesforce / SAP | chat names them, or a full demo reset | Disk fixtures only — no those accounts |
+
+Tokens never go in git. Reset is idempotent and ignores unlabeled records.
+
+Stand-in: https://meridian-4b89.apps.grok.bot/ Dummy tenant. Not a GaussIQ clone.
+
+## Cost
+
+Eric’s bar: about **2 cents** of CPU to stamp 100 tickets from templates vs **$6–7** if a paid model wrote each one. This agent never calls a model per ticket.
