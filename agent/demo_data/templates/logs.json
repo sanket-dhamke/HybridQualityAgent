@@ -1,0 +1,8 @@
+{
+  "lines": [
+    "{ts} INFO meridian-demo case={n} adapter=ticketing action=connect tenant=dummy",
+    "{ts} WARN edge-{n} handshake timeout code=ETIMEDOUT after=10s",
+    "{ts} INFO queue.open={open} queue.closed={closed} label=meridian-demo",
+    "{ts} INFO worklog attached by {author} — no paid LLM used"
+  ]
+}

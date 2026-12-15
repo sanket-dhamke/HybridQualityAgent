@@ -1,0 +1,8 @@
+{
+  "authors": ["Priya Nair", "Alex Romero", "Sanket Dhamke"],
+  "bodies": [
+    "Reproduced on the Meridian dummy tenant. Edge node {n} still returns the TLS alert.",
+    "Customer {account} confirmed the open count is wrong after Connect. No live token in chat.",
+    "Workaround: refresh the case after 15s. Root cause still open on ticket {n}."
+  ]
+}

@@ -304,7 +304,10 @@ def fallback(question: str) -> dict[str, Any]:
                 "dummy tenant): how many cases are open, who is assigned, "
                 "who a ticket should go to, Sanket Dhamke assigned to which tickets, "
                 "whether another user should take some, user history/strength, "
-                "check alert is present on Meridian, how do I get to that alert."
+                "check alert is present on Meridian, how do I get to that alert. "
+                "Demo-data agent (separate from UI catalog): create 100 Jira-like cases, "
+                "create 20 cases with comments, log, CRM, image, reset Meridian demo, "
+                "seed 50 cases then show open count."
             ),
             "metrics": None,
             "citations": [],

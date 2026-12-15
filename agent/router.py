@@ -11,6 +11,11 @@ import re
 from typing import Any
 
 from agent import handlers, kb
+from agent.demo_data.router import (
+    DEMO_DATA_CHIPS,
+    DEMO_DATA_QUESTION_BANK,
+    DEMO_DATA_RULES,
+)
 from agent.summarizer import maybe_rephrase
 
 CANNED_QUESTIONS = [
@@ -95,7 +100,7 @@ QUESTION_BANK = [
             "How do I get to that alert",
         ],
     },
-]
+] + DEMO_DATA_QUESTION_BANK
 
 CHILD_QUESTIONS = {
     "api": [
@@ -157,7 +162,7 @@ CANNED_CHIPS = CANNED_QUESTIONS + [
     "Who should SCRUM-1 go to?",
     "Check alert is present on Meridian",
     "How do I get to that alert",
-]
+] + DEMO_DATA_CHIPS
 
 _YES = re.compile(
     r"^\s*(y|yes|yeah|yep|ok|okay|sure|do it|go ahead|please run|run it|run them|run regression)\b",
@@ -165,8 +170,10 @@ _YES = re.compile(
 )
 _NO = re.compile(r"^\s*(n|no|nope|skip|not now|later|don't|dont)\b", re.I)
 
-# Order is the contract. Specific automation routes sit in front of generic metrics/KB.
+# Order is the contract. Demo-data create/reset/seed sit in front of live ticket reads
+# and generic metrics/KB. UI catalog / Playwright are not this agent's job.
 RULES: list[dict[str, Any]] = [
+    *DEMO_DATA_RULES,
     {
         "route": "ui_catalog_howto",
         "source": "handler:ui_catalog_howto",
@@ -763,6 +770,8 @@ def annotate_source(result: dict[str, Any]) -> dict[str, Any]:
         kind, label = "kb", "Knowledge base · cited catalog"
     elif route_name == "run_suite" or source.startswith("handler:run_suite"):
         kind, label = "suite", "Suite catalog · pytest markers"
+    elif route_name.startswith("demo_data_") or source.startswith("handler:demo_data"):
+        kind, label = "handler", "Demo-data agent · templates (no LLM per ticket)"
     elif route_name.startswith("ui_catalog") or source.startswith("handler:ui_catalog"):
         kind, label = "handler", "UI catalog · Playwright steps"
     elif route_name.startswith("meridian_") or source.startswith("handler:meridian"):
