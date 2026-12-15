@@ -1,5 +1,4 @@
 import { LAB_NOTE, runRequest, type EngineResult } from "./engine";
-import { getJiraCreds } from "./jira-session";
 import { parseRequest } from "./parse";
 
 export type ChatResult = {
@@ -72,16 +71,15 @@ export function formatResult(
   const total = Number(result.total || 0);
   let headline: string;
   let fraction: string;
-  const project = getJiraCreds()?.projectKey || "MER";
   const batches = result.batches || [];
   if (intent === "reset") {
     const deleted = Number(result.deleted || 0);
     if (!result.ok) {
-      headline = `${verdict}  reset Meridian demo (could not reset project ${project})`;
+      headline = `${verdict}  reset Meridian demo (could not reset dummy tickets in this browser)`;
     } else if (deleted === 0) {
-      headline = `${verdict}  reset Meridian demo (nothing to remove — 0 labeled meridian-demo in project ${project}). Create first, then reset.`;
+      headline = `${verdict}  reset Meridian demo (nothing to remove — 0 labeled meridian-demo in this browser). Create first, then reset.`;
     } else {
-      headline = `${verdict}  reset Meridian demo (labeled ${deleted} removed from project ${project})`;
+      headline = `${verdict}  reset Meridian demo (labeled ${deleted} removed in this browser)`;
     }
     fraction = `${deleted} labeled`;
   } else if (batches.length > 1) {
@@ -101,29 +99,9 @@ export function formatResult(
   const live = Boolean(result.live_jira);
   const mode = String(result.mode || "");
   if (intent === "reset") {
-    if (live) {
-      lines.push(
-        `scope: labeled meridian-demo records only in project ${project} (live Jira). Token not shown.`,
-      );
-    } else {
-      lines.push("scope: labeled meridian-demo records only (dummy fixtures; no live Jira).");
-    }
+    lines.push("scope: labeled meridian-demo records only (dummy tickets in this browser).");
   } else if (live) {
-    lines.push(
-      "adapter: live Jira (email + API token from the form). SAP/Salesforce/ServiceNow/Zendesk " +
-        "are opened as labeled Jira issues in that project so Meridian can list them. Token not shown.",
-    );
-    const keys = ((result as EngineResult).keys || []).map((item) => String(item)).filter(Boolean);
-    if (keys.length) {
-      const site = (getJiraCreds()?.baseUrl || "").replace(/\/+$/, "");
-      const shown = keys.slice(0, 12);
-      lines.push("jira keys: " + shown.join(", ") + (keys.length > 12 ? " …" : ""));
-      if (site) lines.push("browse: " + site + "/browse/" + shown[0]);
-    }
-    lines.push(
-      "Meridian: https://meridian-4b89.apps.grok.bot/ — public visitors see the Helios sample desk. " +
-        "Live Jira tickets overlay after Connect Jira as a signed-in viewer, same site and project.",
-    );
+    lines.push("adapter: dummy tickets only. Live Jira is off for this hosted chat.");
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
   } else {

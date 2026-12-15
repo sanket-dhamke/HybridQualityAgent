@@ -1,29 +1,23 @@
 import type { GeneratedCase } from "./factory";
 import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
-import { getJiraCreds } from "./jira-session";
 import type { DemoRecord } from "./store";
 
 const TIMEOUT_MS = 20_000;
 
-function creds() {
-  return getJiraCreds();
-}
-
 function token(): string {
-  return (creds()?.token || "").trim();
+  return "";
 }
 
 export function jiraLiveConfigured(): boolean {
-  const session = creds();
-  return Boolean(session?.baseUrl && session.email && session.token && session.projectKey);
+  return false;
 }
 
 function baseUrl(): string {
-  return (creds()?.baseUrl || "").replace(/\/+$/, "");
+  return "";
 }
 
 function projectKey(): string {
-  return (creds()?.projectKey || "MER").trim() || "MER";
+  return "MER";
 }
 
 function issueType(): string {
@@ -44,7 +38,7 @@ function adf(text: string) {
 }
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const raw = `${(creds()?.email || "").trim()}:${token()}`;
+  const raw = `:${token()}`;
   const headers: Record<string, string> = {
     Authorization: `Basic ${Buffer.from(raw, "utf8").toString("base64")}`,
     Accept: "application/json",

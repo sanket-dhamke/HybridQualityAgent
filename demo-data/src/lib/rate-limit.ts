@@ -2,11 +2,18 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_HITS = 12;
+const VISITOR_MAX = 12;
+const GLOBAL_MAX = 80;
+const GLOBAL_KEY = "global";
 
 export async function allowChatBurst(visitorId: string): Promise<boolean> {
   await sql("delete from chat_rate where window_start < now() - interval '1 hour'");
-  const rateKey = createHash("sha256").update(visitorId).digest("hex").slice(0, 40);
+  if (!(await bump(GLOBAL_KEY, GLOBAL_MAX))) return false;
+  return bump(visitorId, VISITOR_MAX);
+}
+
+async function bump(rawKey: string, maxHits: number): Promise<boolean> {
+  const rateKey = createHash("sha256").update(rawKey).digest("hex").slice(0, 40);
   const now = Date.now();
   const rows = await sql<{ window_start: string | Date; hits: number }>(
     "select window_start, hits from chat_rate where rate_key = $1",
@@ -23,7 +30,7 @@ export async function allowChatBurst(visitorId: string): Promise<boolean> {
     );
     return true;
   }
-  if (row.hits >= MAX_HITS) return false;
+  if (row.hits >= maxHits) return false;
   await sql("update chat_rate set hits = hits + 1 where rate_key = $1", [rateKey]);
   return true;
 }

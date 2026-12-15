@@ -1,5 +1,4 @@
 import { allowSameOriginWrite } from "@/lib/csrf";
-import { parseJiraCreds, runWithJiraCreds } from "@/lib/demo-data/jira-session";
 import { route } from "@/lib/demo-data/router";
 import { allowChatBurst } from "@/lib/rate-limit";
 import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visitor";
@@ -27,10 +26,6 @@ export async function POST(request: Request) {
   } catch {
     return jsonForVisitor(visitor, { error: "Send JSON { question }." }, { status: 400 });
   }
-  const parsedCreds = parseJiraCreds(body);
-  if (parsedCreds.error) {
-    return jsonForVisitor(visitor, { error: parsedCreds.error }, { status: 400 });
-  }
   const question =
     body && typeof body === "object" && "question" in body
       ? String((body as { question?: unknown }).question || "")
@@ -38,8 +33,6 @@ export async function POST(request: Request) {
   if (question.length > MAX_QUESTION) {
     return jsonForVisitor(visitor, { error: "Question is too long." }, { status: 400 });
   }
-  const result = await runWithVisitor(visitor.id, () =>
-    runWithJiraCreds(parsedCreds.creds, () => route(question)),
-  );
+  const result = await runWithVisitor(visitor.id, () => route(question));
   return jsonForVisitor(visitor, result);
 }

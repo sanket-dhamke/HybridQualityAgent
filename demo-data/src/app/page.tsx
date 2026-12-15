@@ -18,14 +18,11 @@ const CHIPS = [
 ];
 
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
-const STORAGE = "labeled-cases-jira";
-const DEFAULT_SITE = "https://sanketdhamke.atlassian.net";
 
 type ChatResult = {
   question: string;
   route: string;
   answer: string;
-  need_credentials?: boolean;
   metrics: {
     verdict?: string;
     created?: number;
@@ -48,60 +45,19 @@ type Message = {
   error?: string;
 };
 
-type SavedCreds = { email: string; site: string; projectKey: string; token?: string };
-
-function loadSaved(): SavedCreds {
-  try {
-    const raw = sessionStorage.getItem(STORAGE);
-    if (!raw) return { email: "", site: DEFAULT_SITE, projectKey: "MER", token: "" };
-    const parsed = JSON.parse(raw) as SavedCreds;
-    return {
-      email: String(parsed.email || ""),
-      site: String(parsed.site || DEFAULT_SITE),
-      projectKey: String(parsed.projectKey || "MER"),
-      token: String(parsed.token || ""),
-    };
-  } catch {
-    return { email: "", site: DEFAULT_SITE, projectKey: "MER", token: "" };
-  }
-}
-
 export default function Page() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
-  const [site, setSite] = useState(DEFAULT_SITE);
-  const [projectKey, setProjectKey] = useState("MER");
-  const [credsReady, setCredsReady] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedNote, setSavedNote] = useState("");
-  const [savedOk, setSavedOk] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "agent",
       text:
-        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Dummy records are fine.\n" +
+        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. All of them are dummy records in this browser.\n" +
         "Each ticket is drawn in that system's layout: keys, status, config fields, comments, and linked evidence.\n" +
-        "Save Atlassian email + token only if you also want live Jira. Personal Meridian lab — not affiliated with GaussIQ.",
+        "No Atlassian email or API token. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
-
-  useEffect(() => {
-    const saved = loadSaved();
-    setEmail(saved.email);
-    setSite(saved.site);
-    setProjectKey(saved.projectKey);
-    setToken(saved.token || "");
-    setCredsReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!credsReady) return;
-    sessionStorage.setItem(STORAGE, JSON.stringify({ email, site, projectKey, token }));
-  }, [credsReady, email, site, projectKey, token]);
 
   useEffect(() => {
     const el = transcriptRef.current;
@@ -127,13 +83,7 @@ export default function Page() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          question: text,
-          email,
-          token,
-          site,
-          projectKey,
-        }),
+        body: JSON.stringify({ question: text }),
       });
       const payload = (await response.json()) as ChatResult & { error?: string };
       if (!response.ok) {
@@ -142,9 +92,6 @@ export default function Page() {
           { role: "agent", text: payload.error || "Request failed.", error: payload.error },
         ]);
         return;
-      }
-      if (payload.need_credentials) {
-        emailRef.current?.focus();
       }
       setMessages((current) => [
         ...current,
@@ -160,58 +107,9 @@ export default function Page() {
     }
   }
 
-  async function saveCreds() {
-    if (saving || busy) return;
-    setSaving(true);
-    setSavedNote("");
-    setSavedOk(false);
-    try {
-      const response = await fetch("/api/jira/save", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, token, site, projectKey }),
-      });
-      const payload = (await response.json()) as {
-        ok?: boolean;
-        account?: string;
-        projectKey?: string;
-        projectOk?: boolean;
-        labeled?: number;
-        error?: string;
-      };
-      if (!response.ok || payload.ok === false) {
-        setSavedOk(false);
-        setSavedNote(payload.error || "Could not save those Jira details.");
-        setMessages((current) => [
-          ...current,
-          { role: "agent", text: payload.error || "Could not save those Jira details." },
-        ]);
-        return;
-      }
-      const labeled = Number(payload.labeled || 0);
-      const note = payload.projectOk
-        ? `Saved for ${payload.account}. Project ${payload.projectKey} has ${labeled} meridian-demo issue${labeled === 1 ? "" : "s"}.` +
-          (labeled === 0 ? " Reset will remove 0 until you create some." : " Reset will remove only those labeled issues.")
-        : payload.error || "Saved, but check the project key.";
-      setSavedOk(Boolean(payload.projectOk));
-      setSavedNote(note);
-      setMessages((current) => [...current, { role: "agent", text: note }]);
-    } catch {
-      setSavedOk(false);
-      setSavedNote("Could not reach the save endpoint.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void send(draft);
-  }
-
-  function onSave(event: FormEvent) {
-    event.preventDefault();
-    void saveCreds();
   }
 
   return (
@@ -225,76 +123,16 @@ export default function Page() {
         <a href={MERIDIAN} target="_blank" rel="noreferrer">
           meridian-4b89.apps.grok.bot
         </a>
-        . Save is optional — only for writing the same records into a live Jira project.
+        . No live Jira, Salesforce, or SAP accounts — same dummy queues for every system.
       </p>
-      <form className="creds" onSubmit={onSave}>
-        <label>
-          Atlassian email
-          <input
-            ref={emailRef}
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            required
-          />
-        </label>
-        <label>
-          API token
-          <input
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            placeholder="Atlassian API token"
-            required
-          />
-        </label>
-        <label>
-          Jira site
-          <input
-            type="url"
-            value={site}
-            onChange={(event) => setSite(event.target.value)}
-            placeholder={DEFAULT_SITE}
-          />
-        </label>
-        <label>
-          Project key
-          <input
-            value={projectKey}
-            onChange={(event) => setProjectKey(event.target.value.toUpperCase())}
-            placeholder="MER"
-          />
-        </label>
-        <div className="creds-actions">
-          <button type="submit" disabled={saving || busy || !email.trim() || !token.trim()}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-          {savedNote ? <p className={savedOk ? "saved" : "saved fail"}>{savedNote}</p> : null}
-        </div>
-      </form>
       <p className="hint">
-        Try <code>create 8 salesforce cases with comments, CRM</code> or{" "}
-        <code>create 30 sap open, 20 sap closed, 5 closed evidence for 9 open</code>. Save is only
-        needed for live Jira. Token at{" "}
-        <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">
-          id.atlassian.com
-        </a>
-        . Email is the Atlassian account email, not the Jira URL. Token stays in this tab and is
-        never written to git. Reset removes 0 when that project has no meridian-demo issues yet —
-        create first.
+        Try <code>create 8 salesforce cases with comments, CRM</code>,{" "}
+        <code>create 35 jira cases with P0</code>, or{" "}
+        <code>create 30 sap open, 20 sap closed, 5 closed evidence for 9 open</code>.
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (
-          <button
-            key={chip}
-            className="chip"
-            type="button"
-            disabled={busy || saving}
-            onClick={() => void send(chip)}
-          >
+          <button key={chip} className="chip" type="button" disabled={busy} onClick={() => void send(chip)}>
             {chip}
           </button>
         ))}
@@ -361,16 +199,15 @@ export default function Page() {
           onChange={(event) => setDraft(event.target.value)}
           placeholder="reset Meridian demo"
           rows={2}
-          disabled={busy || saving}
+          disabled={busy}
         />
-        <button type="submit" disabled={busy || saving || !draft.trim()}>
+        <button type="submit" disabled={busy || !draft.trim()}>
           Send
         </button>
       </form>
       <p className="foot">
-        Dummy tenant. Not affiliated with GaussIQ. Reset/seed only deletes issues labeled
-        meridian-demo in the project key you set. Last open count:{" "}
-        {lastMetrics ? String(lastMetrics.open ?? 0) : "—"}.
+        Dummy tenant. Not affiliated with GaussIQ. Reset/seed only deletes labeled meridian-demo
+        records in this browser. Last open count: {lastMetrics ? String(lastMetrics.open ?? 0) : "—"}.
       </p>
     </main>
   );
