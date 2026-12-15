@@ -1,4 +1,4 @@
-import { readOverlay } from "@/lib/demo-data/overlay";
+import { readOverlay, ticketsToOpenIssues } from "@/lib/demo-data/overlay";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,13 @@ export async function OPTIONS() {
 
 export async function GET() {
   const overlay = await readOverlay();
+  const openIssues = ticketsToOpenIssues(overlay.tickets);
   return Response.json(
     {
       source: "labeled-cases",
       dummy: true,
       tickets: overlay.tickets,
+      openIssues,
       updatedAt: overlay.updatedAt,
     },
     { headers: headers() },

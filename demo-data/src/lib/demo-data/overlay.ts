@@ -2,6 +2,33 @@ import { sql } from "../db";
 import type { TicketPreview } from "./preview";
 
 const OVERLAY_CAP = 80;
+export const LABELED_CASES_URL = "https://labeled-cases.apps.grok.bot";
+export const MERIDIAN_DESK = "https://meridian-4b89.apps.grok.bot/";
+
+/** Shape Meridian's `JiraOpenIssue` expects on Live Jira cards. */
+export type MeridianOpenIssue = {
+  key: string;
+  url: string;
+  summary: string;
+  status: string;
+  assignee: string | null;
+  reporter: string | null;
+  priority: string | null;
+  caseId: string | null;
+};
+
+export function ticketsToOpenIssues(tickets: TicketPreview[]): MeridianOpenIssue[] {
+  return tickets.map((ticket) => ({
+    key: ticket.key,
+    url: `${LABELED_CASES_URL}/overlay#${encodeURIComponent(ticket.key)}`,
+    summary: ticket.summary,
+    status: ticket.status,
+    assignee: ticket.assignee || null,
+    reporter: ticket.reporter || null,
+    priority: ticket.priority || null,
+    caseId: null,
+  }));
+}
 
 export async function writeOverlay(tickets: TicketPreview[]): Promise<void> {
   const clipped = tickets.slice(0, OVERLAY_CAP);
@@ -41,5 +68,3 @@ export async function readOverlay(): Promise<{ tickets: TicketPreview[]; updated
     row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || "");
   return { tickets: tickets.slice(0, OVERLAY_CAP), updatedAt: updatedAt || null };
 }
-
-export const MERIDIAN_DESK = "https://meridian-4b89.apps.grok.bot/";
