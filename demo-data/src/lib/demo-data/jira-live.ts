@@ -128,27 +128,38 @@ function demoIndex(row: DemoRecord): number | null {
 
 export async function liveSearch(): Promise<DemoRecord[]> {
   const issues: DemoRecord[] = [];
-  let start = 0;
-  const jql = encodeURIComponent(
-    `project = "${projectKey()}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`,
-  );
-  while (true) {
-    const path = `/rest/api/3/search?jql=${jql}&startAt=${start}&maxResults=50&fields=summary,status,labels,assignee,reporter,comment,attachment`;
-    const { status, parsed } = await liveRequest("GET", path);
+  let nextPageToken: string | undefined;
+  const jql = `project = "${projectKey()}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`;
+  for (let page = 0; page < 100; page += 1) {
+    const payload: Record<string, unknown> = {
+      jql,
+      maxResults: 50,
+      fields: ["summary", "status", "labels", "assignee", "reporter", "comment", "attachment"],
+    };
+    if (nextPageToken) payload.nextPageToken = nextPageToken;
+    const { status, parsed } = await liveRequest("POST", "/rest/api/3/search/jql", { payload });
     if (status >= 400) {
-      throw new Error(`Jira search HTTP ${status}. Token not shown.`);
+      throw new Error(
+        status === 410
+          ? "Jira search HTTP 410 (old search API removed). Token not shown."
+          : `Jira search HTTP ${status}. Token not shown.`,
+      );
     }
-    const batch =
-      parsed && typeof parsed === "object" && Array.isArray((parsed as { issues?: unknown }).issues)
-        ? ((parsed as { issues: unknown[] }).issues.filter(
-            (row) => row && typeof row === "object",
-          ) as DemoRecord[])
-        : null;
-    if (!batch) break;
+    const body =
+      parsed && typeof parsed === "object"
+        ? (parsed as {
+            issues?: unknown;
+            nextPageToken?: string;
+            isLast?: boolean;
+          })
+        : {};
+    const batch = Array.isArray(body.issues)
+      ? (body.issues.filter((row) => row && typeof row === "object") as DemoRecord[])
+      : [];
     issues.push(...batch);
-    if (batch.length < 50) break;
-    start += 50;
-    if (start > 5000) break;
+    if (body.isLast || !body.nextPageToken || batch.length === 0) break;
+    nextPageToken = body.nextPageToken;
+    if (issues.length > 5000) break;
   }
   return issues;
 }

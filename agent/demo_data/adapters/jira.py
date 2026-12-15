@@ -243,21 +243,37 @@ class JiraAdapter:
 
     def _live_search(self) -> list[dict[str, Any]]:
         issues: list[dict[str, Any]] = []
-        start = 0
-        jql = urllib.parse.quote(f'labels = "{DEMO_LABEL}" ORDER BY created ASC', safe="")
+        jql = f'labels = "{DEMO_LABEL}" ORDER BY created ASC'
+        next_page: str | None = None
+        pages = 0
         while True:
-            path = f"/rest/api/3/search?jql={jql}&startAt={start}&maxResults=50&fields=summary,status,labels,assignee,reporter,comment,attachment"
-            status, payload = self._live_request("GET", path)
+            payload = {
+                "jql": jql,
+                "maxResults": 50,
+                "fields": [
+                    "summary",
+                    "status",
+                    "labels",
+                    "assignee",
+                    "reporter",
+                    "comment",
+                    "attachment",
+                ],
+            }
+            if next_page:
+                payload["nextPageToken"] = next_page
+            status, response = self._live_request("POST", "/rest/api/3/search/jql", payload=payload)
             if status >= 400:
                 raise RuntimeError(f"Jira search HTTP {status}. Token not shown.")
-            batch = payload.get("issues") if isinstance(payload, dict) else None
+            batch = response.get("issues") if isinstance(response, dict) else None
             if not isinstance(batch, list):
                 break
             issues.extend(row for row in batch if isinstance(row, dict))
-            if len(batch) < 50:
+            next_page = str(response.get("nextPageToken") or "") or None
+            pages += 1
+            if response.get("isLast") or not next_page or len(batch) == 0 or pages > 100:
                 break
-            start += 50
-            if start > 5000:
+            if len(issues) > 5000:
                 break
         return issues
 

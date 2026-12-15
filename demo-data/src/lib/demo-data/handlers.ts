@@ -86,15 +86,15 @@ export function formatResult(
   if (intent === "reset") {
     if (live) {
       lines.push(
-        "scope: labeled meridian-demo records only (live Jira if JIRA_* set, plus disk fixtures).",
+        "scope: labeled meridian-demo records only in the project key from the form (live Jira). Token not shown.",
       );
     } else {
-      lines.push("scope: labeled meridian-demo records only (disk fixtures; JIRA_* unset).");
+      lines.push("scope: labeled meridian-demo records only (dummy fixtures; no live Jira).");
     }
   } else if (live) {
-    lines.push("adapter: live Jira (JIRA_* set). Token not shown, not in git.");
+    lines.push("adapter: live Jira (email + API token from the form). Token not shown, not in git.");
   } else if (mode.startsWith("jira")) {
-    lines.push("adapter: jira-fixture (JIRA_* unset — live Jira not used).");
+    lines.push("adapter: jira-fixture (no live Jira).");
   } else {
     lines.push(`adapter: ${mode} on disk. No remote ${result.adapter} account.`);
   }

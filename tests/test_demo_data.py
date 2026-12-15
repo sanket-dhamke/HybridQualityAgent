@@ -287,7 +287,7 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
             def __exit__(self, *_args):
                 return False
 
-        if method == "GET" and "/rest/api/3/search" in url:
+        if method == "POST" and url.endswith("/rest/api/3/search/jql"):
             issues = [
                 {
                     "key": row["key"],
@@ -295,7 +295,7 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
                 }
                 for i, row in enumerate(created)
             ]
-            return Resp(200, json.dumps({"issues": issues, "total": len(issues)}).encode())
+            return Resp(200, json.dumps({"issues": issues, "isLast": True}).encode())
         if method == "POST" and url.endswith("/rest/api/3/issue"):
             key = f"MER-{len(created) + 1}"
             created.append({"key": key})
