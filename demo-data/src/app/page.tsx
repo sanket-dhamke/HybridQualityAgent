@@ -53,9 +53,8 @@ export default function Page() {
     {
       role: "agent",
       text:
-        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. All of them are dummy records in this browser.\n" +
-        "Each ticket is drawn in that system's layout: keys, status, config fields, comments, and linked evidence.\n" +
-        "No Atlassian email or API token. Personal Meridian lab — not affiliated with GaussIQ.",
+        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Each one is a dummy ticket with the GaussIQ case fields Meridian needs: request, account, telemetry, error code, SLA, comments, CRM, and work log.\n" +
+        "They belong on the Meridian desk as real cases, same window. No Atlassian email or API token. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
 

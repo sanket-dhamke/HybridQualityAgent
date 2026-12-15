@@ -107,7 +107,7 @@ export function generateCases(
     evidenceOpen?: number;
   },
 ): GeneratedCase[] {
-  const extraList = extras || [];
+  const extraList = [...new Set([...(extras || []), "comments", "log", "crm", "image"])];
   const openN = Number(options?.openCount || 0);
   const closedN = Number(options?.closedCount || 0);
   let total = Math.trunc(count);
@@ -127,7 +127,9 @@ export function generateCases(
     const priority = options?.priority || pick(casesTmpl.priorities, index);
     const status = openN || closedN ? (index <= openN ? "To Do" : "Done") : statusFor(index);
     const extrasHere =
-      extrasCount != null && index > Number(extrasCount) ? [] : blanket;
+      extrasCount != null && index > Number(extrasCount)
+        ? ["comments", "log", "crm", "image"]
+        : blanket;
     let description =
       `Dummy tenant case ${index} for Meridian demo data.\n` +
       `Account: ${account.name} (${account.account_number}).\n` +

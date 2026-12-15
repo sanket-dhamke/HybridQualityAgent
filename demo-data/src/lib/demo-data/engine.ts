@@ -103,7 +103,7 @@ export async function runRequest(
   const spec = parsed ?? parseRequest(question);
   const intent = spec.intent;
   const adapterName = spec.adapter;
-  const extras = spec.extras.length ? spec.extras : ["comments", "log", "crm", "image"];
+  const extras = [...new Set(["comments", "log", "crm", "image", ...spec.extras])];
   const count = spec.count;
 
   if (intent === "reset") {
