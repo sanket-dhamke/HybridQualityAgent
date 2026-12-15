@@ -72,6 +72,30 @@ h1 {
   border-radius: 10px;
   padding: 10px 12px;
 }
+.creds-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.creds-actions button {
+  background: var(--accent);
+  color: #1b1608;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.creds-actions button:disabled { opacity: 0.55; cursor: wait; }
+.saved {
+  margin: 0;
+  color: var(--pass);
+  font-size: 13px;
+  font-weight: 600;
+}
+.saved.fail { color: var(--fail); }
 .hint {
   margin: 0 0 16px;
   color: var(--muted);

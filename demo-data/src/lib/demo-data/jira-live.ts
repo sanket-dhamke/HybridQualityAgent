@@ -126,7 +126,19 @@ function demoIndex(row: DemoRecord): number | null {
   return raw ? Number(raw) : null;
 }
 
+async function requireLiveAuth(): Promise<void> {
+  const me = await liveRequest("GET", "/rest/api/3/myself");
+  if (me.status >= 400) {
+    throw new Error(
+      me.status === 401 || me.status === 403
+        ? "Jira did not accept that email and API token. Token not shown."
+        : `Jira account check HTTP ${me.status}. Token not shown.`,
+    );
+  }
+}
+
 export async function liveSearch(): Promise<DemoRecord[]> {
+  await requireLiveAuth();
   const issues: DemoRecord[] = [];
   let nextPageToken: string | undefined;
   const jql = `project = "${projectKey()}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`;
@@ -162,6 +174,72 @@ export async function liveSearch(): Promise<DemoRecord[]> {
     if (issues.length > 5000) break;
   }
   return issues;
+}
+
+export async function verifyLive(): Promise<{
+  ok: boolean;
+  account: string;
+  projectKey: string;
+  projectOk: boolean;
+  labeled: number;
+  projects: string[];
+  error?: string;
+}> {
+  const key = projectKey();
+  const me = await liveRequest("GET", "/rest/api/3/myself");
+  if (me.status >= 400) {
+    return {
+      ok: false,
+      account: "",
+      projectKey: key,
+      projectOk: false,
+      labeled: 0,
+      projects: [],
+      error:
+        me.status === 401 || me.status === 403
+          ? "Jira did not accept that email and API token. Token not shown."
+          : `Jira account check HTTP ${me.status}. Token not shown.`,
+    };
+  }
+  const meBody = me.parsed && typeof me.parsed === "object" ? (me.parsed as Record<string, unknown>) : {};
+  const account = String(meBody.displayName || meBody.emailAddress || "Jira account");
+  const project = await liveRequest("GET", `/rest/api/3/project/${encodeURIComponent(key)}`);
+  const projectOk = project.status < 400;
+  let projects: string[] = [];
+  if (!projectOk) {
+    const list = await liveRequest("GET", "/rest/api/3/project");
+    const values = Array.isArray(list.parsed)
+      ? list.parsed
+      : list.parsed && typeof list.parsed === "object" && Array.isArray((list.parsed as { values?: unknown }).values)
+        ? (list.parsed as { values: unknown[] }).values
+        : [];
+    projects = values
+      .filter((row) => row && typeof row === "object")
+      .map((row) => String((row as { key?: string }).key || ""))
+      .filter(Boolean)
+      .slice(0, 12);
+  }
+  let labeled = 0;
+  if (projectOk) {
+    try {
+      labeled = (await liveSearch()).length;
+    } catch {
+      labeled = 0;
+    }
+  }
+  return {
+    ok: true,
+    account,
+    projectKey: key,
+    projectOk,
+    labeled,
+    projects,
+    error: projectOk
+      ? undefined
+      : `Project ${key} was not found. Pick a key from your site` +
+        (projects.length ? ` (for example ${projects.join(", ")})` : "") +
+        ".",
+  };
 }
 
 export async function liveReset(): Promise<{

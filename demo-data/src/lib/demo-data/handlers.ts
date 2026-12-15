@@ -1,4 +1,5 @@
 import { LAB_NOTE, runRequest, type EngineResult } from "./engine";
+import { getJiraCreds } from "./jira-session";
 import { parseRequest } from "./parse";
 
 export type ChatResult = {
@@ -70,9 +71,17 @@ export function formatResult(
   const total = Number(result.total || 0);
   let headline: string;
   let fraction: string;
+  const project = getJiraCreds()?.projectKey || "MER";
   if (intent === "reset") {
-    headline = `${verdict}  reset Meridian demo (labeled ${result.deleted || 0} removed)`;
-    fraction = `${result.deleted || 0} labeled`;
+    const deleted = Number(result.deleted || 0);
+    if (!result.ok) {
+      headline = `${verdict}  reset Meridian demo (could not reset project ${project})`;
+    } else if (deleted === 0) {
+      headline = `${verdict}  reset Meridian demo (nothing to remove — 0 labeled meridian-demo in project ${project}). Create first, then reset.`;
+    } else {
+      headline = `${verdict}  reset Meridian demo (labeled ${deleted} removed from project ${project})`;
+    }
+    fraction = `${deleted} labeled`;
   } else {
     headline =
       `${verdict}  ${intent} ${requested} ${result.adapter || "jira"} cases ` +
@@ -86,7 +95,7 @@ export function formatResult(
   if (intent === "reset") {
     if (live) {
       lines.push(
-        "scope: labeled meridian-demo records only in the project key from the form (live Jira). Token not shown.",
+        `scope: labeled meridian-demo records only in project ${project} (live Jira). Token not shown.`,
       );
     } else {
       lines.push("scope: labeled meridian-demo records only (dummy fixtures; no live Jira).");

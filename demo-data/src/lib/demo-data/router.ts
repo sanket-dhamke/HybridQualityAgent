@@ -115,7 +115,7 @@ export async function route(question: string): Promise<ChatResult> {
       source: "handler:need_credentials",
       tools: [],
       answer:
-        "Enter your Atlassian email and API token above, then send reset / create / seed again.\n" +
+        "Enter your Atlassian email and API token above, click Save, then send reset / create / seed again.\n" +
         "Site is your Jira Cloud host (https://….atlassian.net). Project key limits labeled deletes to that project.\n" +
         "Create a token at https://id.atlassian.com/manage-profile/security/api-tokens\n" +
         "The token stays in this browser tab and is sent only to this app’s server. It is never stored in git.",

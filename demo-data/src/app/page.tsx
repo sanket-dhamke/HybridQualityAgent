@@ -39,20 +39,21 @@ type Message = {
   error?: string;
 };
 
-type SavedCreds = { email: string; site: string; projectKey: string };
+type SavedCreds = { email: string; site: string; projectKey: string; token?: string };
 
 function loadSaved(): SavedCreds {
   try {
     const raw = sessionStorage.getItem(STORAGE);
-    if (!raw) return { email: "", site: DEFAULT_SITE, projectKey: "MER" };
+    if (!raw) return { email: "", site: DEFAULT_SITE, projectKey: "MER", token: "" };
     const parsed = JSON.parse(raw) as SavedCreds;
     return {
       email: String(parsed.email || ""),
       site: String(parsed.site || DEFAULT_SITE),
       projectKey: String(parsed.projectKey || "MER"),
+      token: String(parsed.token || ""),
     };
   } catch {
-    return { email: "", site: DEFAULT_SITE, projectKey: "MER" };
+    return { email: "", site: DEFAULT_SITE, projectKey: "MER", token: "" };
   }
 }
 
@@ -64,6 +65,9 @@ export default function Page() {
   const [site, setSite] = useState(DEFAULT_SITE);
   const [projectKey, setProjectKey] = useState("MER");
   const [credsReady, setCredsReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState("");
+  const [savedOk, setSavedOk] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([
@@ -72,7 +76,7 @@ export default function Page() {
       text:
         "This chat only routes create / reset / seed for labeled meridian-demo tickets.\n" +
         "Templates fill each case. No paid language model per ticket.\n" +
-        "Enter Atlassian email + API token, then try reset Meridian demo.\n" +
+        "Enter Atlassian email + API token, click Save, then reset or create.\n" +
         "Dummy tenant. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
@@ -82,13 +86,14 @@ export default function Page() {
     setEmail(saved.email);
     setSite(saved.site);
     setProjectKey(saved.projectKey);
+    setToken(saved.token || "");
     setCredsReady(true);
   }, []);
 
   useEffect(() => {
     if (!credsReady) return;
-    sessionStorage.setItem(STORAGE, JSON.stringify({ email, site, projectKey }));
-  }, [credsReady, email, site, projectKey]);
+    sessionStorage.setItem(STORAGE, JSON.stringify({ email, site, projectKey, token }));
+  }, [credsReady, email, site, projectKey, token]);
 
   useEffect(() => {
     const el = transcriptRef.current;
@@ -147,9 +152,58 @@ export default function Page() {
     }
   }
 
+  async function saveCreds() {
+    if (saving || busy) return;
+    setSaving(true);
+    setSavedNote("");
+    setSavedOk(false);
+    try {
+      const response = await fetch("/api/jira/save", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, token, site, projectKey }),
+      });
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        account?: string;
+        projectKey?: string;
+        projectOk?: boolean;
+        labeled?: number;
+        error?: string;
+      };
+      if (!response.ok || payload.ok === false) {
+        setSavedOk(false);
+        setSavedNote(payload.error || "Could not save those Jira details.");
+        setMessages((current) => [
+          ...current,
+          { role: "agent", text: payload.error || "Could not save those Jira details." },
+        ]);
+        return;
+      }
+      const labeled = Number(payload.labeled || 0);
+      const note = payload.projectOk
+        ? `Saved for ${payload.account}. Project ${payload.projectKey} has ${labeled} meridian-demo issue${labeled === 1 ? "" : "s"}.` +
+          (labeled === 0 ? " Reset will remove 0 until you create some." : " Reset will remove only those labeled issues.")
+        : payload.error || "Saved, but check the project key.";
+      setSavedOk(Boolean(payload.projectOk));
+      setSavedNote(note);
+      setMessages((current) => [...current, { role: "agent", text: note }]);
+    } catch {
+      setSavedOk(false);
+      setSavedNote("Could not reach the save endpoint.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void send(draft);
+  }
+
+  function onSave(event: FormEvent) {
+    event.preventDefault();
+    void saveCreds();
   }
 
   return (
@@ -164,7 +218,7 @@ export default function Page() {
         </a>
         . Live Jira uses the email and API token you enter here — not a Grok Build sign-in.
       </p>
-      <form className="creds" onSubmit={(event) => event.preventDefault()}>
+      <form className="creds" onSubmit={onSave}>
         <label>
           Atlassian email
           <input
@@ -174,6 +228,7 @@ export default function Page() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
+            required
           />
         </label>
         <label>
@@ -184,6 +239,7 @@ export default function Page() {
             value={token}
             onChange={(event) => setToken(event.target.value)}
             placeholder="Atlassian API token"
+            required
           />
         </label>
         <label>
@@ -203,14 +259,22 @@ export default function Page() {
             placeholder="MER"
           />
         </label>
+        <div className="creds-actions">
+          <button type="submit" disabled={saving || busy || !email.trim() || !token.trim()}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+          {savedNote ? <p className={savedOk ? "saved" : "saved fail"}>{savedNote}</p> : null}
+        </div>
       </form>
       <p className="hint">
-        Create a token at{" "}
+        Click <strong>Save</strong> after email and token. Then use reset / create / seed. Create
+        a token at{" "}
         <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">
           id.atlassian.com
         </a>
         . Email is the Atlassian account email, not the Jira URL. Token stays in this tab and is
-        never written to git.
+        never written to git. Reset removes 0 when that project has no meridian-demo issues yet —
+        create first.
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (
@@ -218,7 +282,7 @@ export default function Page() {
             key={chip}
             className="chip"
             type="button"
-            disabled={busy}
+            disabled={busy || saving}
             onClick={() => void send(chip)}
           >
             {chip}
@@ -281,9 +345,9 @@ export default function Page() {
           onChange={(event) => setDraft(event.target.value)}
           placeholder="reset Meridian demo"
           rows={2}
-          disabled={busy}
+          disabled={busy || saving}
         />
-        <button type="submit" disabled={busy || !draft.trim()}>
+        <button type="submit" disabled={busy || saving || !draft.trim()}>
           Send
         </button>
       </form>
