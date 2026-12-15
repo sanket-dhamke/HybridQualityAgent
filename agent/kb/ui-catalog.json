@@ -1,0 +1,250 @@
+{
+  "product": "Meridian",
+  "note": "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant. Locators inspected from the hosted desk on 2026-12-15 (IST). Steps are catalogued, not guessed, and not written by a language model.",
+  "default_base_url": "https://meridian-4b89.apps.grok.bot",
+  "base_url_env": "MERIDIAN_BASE_URL",
+  "honesty": "Existing desk UI. There is no toast. The catalog 'alert' is the rose attention banner ('N cases need attention now' plus the triangle icon). Chat must say this is a demo alert from catalog.",
+  "default_screen": "attention_banner",
+  "screens": [
+    {
+      "id": "attention_banner",
+      "screen": "desk_home",
+      "goal": "alert present",
+      "keywords": [
+        "alert is present",
+        "check alert",
+        "the alert",
+        "that alert",
+        "attention banner",
+        "attention now",
+        "cases need attention",
+        "triangle alert"
+      ],
+      "honesty": "demo alert from catalog — existing attention banner, not a toast",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/",
+          "note": "Open the Meridian desk home."
+        },
+        {
+          "action": "expect_text",
+          "text": "attention now",
+          "expected": "visible",
+          "note": "Banner copy is 'N cases need attention now' (N split across HTML comments)."
+        },
+        {
+          "action": "expect_locator",
+          "css": ".lucide-alert-triangle",
+          "expected": "visible",
+          "note": "Lucide triangle-alert icon on the rose attention panel."
+        },
+        {
+          "action": "expect_locator",
+          "css": "a[href^='/cases/']",
+          "expected": "visible",
+          "note": "Banner lists the cases that need attention as links."
+        }
+      ],
+      "locators": {
+        "banner_text": {"text": "attention now", "role": null},
+        "icon": {"css": ".lucide-alert-triangle"},
+        "case_link": {"css": "a[href^='/cases/']"}
+      },
+      "expected": "Attention banner is visible with 'cases need attention now' and a triangle icon.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/",
+        "accept": "text/html",
+        "must_contain": ["attention now", "lucide-alert-triangle"]
+      }
+    },
+    {
+      "id": "live_jira_widget",
+      "screen": "desk_home",
+      "goal": "live jira empty or checking",
+      "keywords": [
+        "live jira",
+        "connect jira",
+        "checking jira",
+        "jira empty",
+        "jira widget"
+      ],
+      "honesty": "Hosted desk shows Live Jira tickets with Connect Jira / Checking Jira when Jira is not connected. That is an empty/disconnected state, not sample tickets presented as live.",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/",
+          "note": "Open the Meridian desk home."
+        },
+        {
+          "action": "expect_text",
+          "text": "Live Jira tickets",
+          "expected": "visible"
+        },
+        {
+          "action": "expect_text",
+          "text": "Connect Jira",
+          "expected": "visible"
+        },
+        {
+          "action": "expect_text",
+          "text": "Checking Jira",
+          "expected": "visible",
+          "note": "Visitor prerender; live /api/jira is a 401 gate, not a down desk."
+        }
+      ],
+      "locators": {
+        "heading": {"text": "Live Jira tickets"},
+        "connect": {"role": "button", "text": "Connect Jira"},
+        "empty": {"text": "Checking Jira"}
+      },
+      "expected": "Live Jira heading, Connect Jira control, and Checking Jira empty/disconnected copy.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/api/jira",
+        "accept": "application/json",
+        "must_contain": ["unauthorized"]
+      }
+    },
+    {
+      "id": "open_cases_list",
+      "screen": "desk_home",
+      "goal": "open cases list present",
+      "keywords": [
+        "open cases",
+        "open cases list",
+        "how do i get to open cases"
+      ],
+      "honesty": "Sample Helios open-case list on the desk. Not live Jira unless /api/jira is connected.",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/",
+          "note": "Open the Meridian desk home."
+        },
+        {
+          "action": "expect_text",
+          "text": "Open cases",
+          "expected": "visible"
+        }
+      ],
+      "locators": {
+        "heading": {"text": "Open cases"}
+      },
+      "expected": "Open cases heading is visible on the desk home.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/",
+        "accept": "text/html",
+        "must_contain": ["Open cases"]
+      }
+    },
+    {
+      "id": "case_telemetry_critical",
+      "screen": "case_cs_4391",
+      "goal": "telemetry critical badge",
+      "keywords": [
+        "telemetry",
+        "critical badge",
+        "cs-4391",
+        "case telemetry"
+      ],
+      "honesty": "Existing case-page telemetry badge on CS-4391. Not a toast.",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/cases/CS-4391",
+          "note": "Open the sample golden case."
+        },
+        {
+          "action": "expect_text",
+          "text": "Telemetry",
+          "expected": "visible"
+        },
+        {
+          "action": "expect_text",
+          "text": "critical",
+          "expected": "visible"
+        }
+      ],
+      "locators": {
+        "heading": {"text": "Telemetry"},
+        "badge": {"text": "critical"}
+      },
+      "expected": "Telemetry heading and critical badge on CS-4391.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/cases/CS-4391",
+        "accept": "text/html",
+        "must_contain": ["Telemetry", "critical"]
+      }
+    },
+    {
+      "id": "toast_absent",
+      "screen": "desk_home",
+      "goal": "no toast",
+      "keywords": [
+        "toast",
+        "no toast",
+        "is there a toast"
+      ],
+      "honesty": "Hosted Meridian has no toast. The catalog records that so we do not invent one.",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/",
+          "note": "Open the Meridian desk home."
+        },
+        {
+          "action": "expect_absent",
+          "css": "[data-sonner-toast], .toast, [data-testid='toast']",
+          "note": "No toast container on the prerendered desk."
+        }
+      ],
+      "locators": {
+        "toast": {"css": "[data-sonner-toast], .toast, [data-testid='toast']"}
+      },
+      "expected": "No toast is present. Use the attention banner for the alert check.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/",
+        "accept": "text/html",
+        "must_not_contain": ["data-sonner-toast", "data-testid=\"toast\""]
+      }
+    },
+    {
+      "id": "reset_demo_button",
+      "screen": "desk_home",
+      "goal": "reset control present",
+      "keywords": [
+        "reset demo button",
+        "reset control",
+        "how do i get to reset demo"
+      ],
+      "honesty": "The desk sidebar has a Reset demo button. This catalog only verifies it is present. It does not click it and does not wipe a customer Jira.",
+      "steps": [
+        {
+          "action": "goto",
+          "url": "/",
+          "note": "Open the Meridian desk home."
+        },
+        {
+          "action": "expect_text",
+          "text": "Reset demo",
+          "expected": "visible"
+        }
+      ],
+      "locators": {
+        "button": {"role": "button", "text": "Reset demo"}
+      },
+      "expected": "Reset demo control is visible in the sidebar.",
+      "api_fallback": {
+        "method": "GET",
+        "path": "/",
+        "accept": "text/html",
+        "must_contain": ["Reset demo"]
+      }
+    }
+  ]
+}

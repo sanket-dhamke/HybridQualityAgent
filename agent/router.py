@@ -96,6 +96,8 @@ QUESTION_BANK = [
             "Who should SCRUM-1 go to?",
             "Should another user take some tickets?",
             "What is Sanket Dhamke's history and strength?",
+            "Check alert is present on Meridian",
+            "How do I get to that alert",
         ],
     },
 ] + DEMO_DATA_QUESTION_BANK
@@ -158,6 +160,8 @@ CANNED_CHIPS = CANNED_QUESTIONS + [
     "Who closed the Jira ticket?",
     "How many cases are open?",
     "Who should SCRUM-1 go to?",
+    "Check alert is present on Meridian",
+    "How do I get to that alert",
 ] + DEMO_DATA_CHIPS
 
 _YES = re.compile(
@@ -170,6 +174,49 @@ _NO = re.compile(r"^\s*(n|no|nope|skip|not now|later|don't|dont)\b", re.I)
 # and generic metrics/KB. UI catalog / Playwright are not this agent's job.
 RULES: list[dict[str, Any]] = [
     *DEMO_DATA_RULES,
+    {
+        "route": "ui_catalog_howto",
+        "source": "handler:ui_catalog_howto",
+        "handler": handlers.ui_catalog_howto,
+        "any": [
+            "how do i get to that alert",
+            "how do i get to the alert",
+            "how do i get to that attention",
+            "how do i get to the attention banner",
+            "how do i get to that banner",
+            "how do i get to the live jira",
+            "how do i get to open cases",
+            "how do i get to telemetry",
+            "how do i get to reset demo",
+        ],
+        "regex": [
+            r"how do i get to (?:that |the )?(?:alert|attention banner|banner)",
+            r"how (?:do i|to) (?:reach|open|find) (?:that |the )?alert",
+        ],
+    },
+    {
+        "route": "ui_catalog_check",
+        "source": "handler:ui_catalog_check",
+        "handler": handlers.ui_catalog_check,
+        "any": [
+            "check alert is present",
+            "alert is present on meridian",
+            "alert present on meridian",
+            "check the alert",
+            "check alert on meridian",
+            "is the alert present",
+            "attention banner",
+            "verify the alert",
+            "no toast",
+            "is there a toast",
+        ],
+        "regex": [
+            r"\bcheck (?:the )?alert\b",
+            r"\balert is present\b",
+            r"\balert present\b",
+            r"\battention (?:banner|now)\b",
+        ],
+    },
     {
         "route": "meridian_open_count",
         "source": "handler:meridian_open_count",
@@ -725,6 +772,8 @@ def annotate_source(result: dict[str, Any]) -> dict[str, Any]:
         kind, label = "suite", "Suite catalog · pytest markers"
     elif route_name.startswith("demo_data_") or source.startswith("handler:demo_data"):
         kind, label = "handler", "Demo-data agent · templates (no LLM per ticket)"
+    elif route_name.startswith("ui_catalog") or source.startswith("handler:ui_catalog"):
+        kind, label = "handler", "UI catalog · Playwright steps"
     elif route_name.startswith("meridian_") or source.startswith("handler:meridian"):
         kind, label = "handler", "Live Meridian product"
     elif source.startswith("fallback") or route_name == "fallback":

@@ -223,6 +223,23 @@ def test_main_router_ui_sanity_is_not_stolen_by_demo_data() -> None:
     assert result["metrics"]["layer"] == "ui"
 
 
+def test_howto_reset_demo_stays_on_ui_catalog(demo_store) -> None:
+    result = route("how do I get to reset demo")
+    assert result["route"] == "ui_catalog_howto"
+    assert result["route"] != "demo_data_reset"
+
+
+def test_check_alert_stays_on_ui_catalog(demo_store, monkeypatch) -> None:
+    monkeypatch.setenv("HYBRID_UI_PLAYWRIGHT", "0")
+
+    def _html_ok(_path: str, _accept: str = "") -> tuple[int, str]:
+        return 200, "2 cases need attention now lucide-alert-triangle Open cases Reset demo"
+
+    monkeypatch.setattr("agent.ui_catalog._fetch", _html_ok)
+    result = route("check alert is present on Meridian")
+    assert result["route"] == "ui_catalog_check"
+
+
 def test_reset_script_pass_fail_counts(demo_store) -> None:
     run_request(CHAT_CREATE_100)
     payload = reset_labeled()

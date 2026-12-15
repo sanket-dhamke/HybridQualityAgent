@@ -36,15 +36,13 @@ DEMO_DATA_RULES: list[dict[str, Any]] = [
         "any": [
             "reset meridian demo",
             "reset meridian",
-            "reset demo",
             "wipe demo",
             "erase demo",
             "clear demo data",
-            "reset the demo",
         ],
         "regex": [
-            r"\breset\b.*\b(?:meridian|demo)\b",
-            r"\b(?:wipe|erase|clear)\b.*\bdemo\b",
+            r"^(?:please )?(?:reset|wipe|erase|clear)\b.+\b(?:meridian|demo)\b",
+            r"\breset meridian\b",
         ],
     },
     {

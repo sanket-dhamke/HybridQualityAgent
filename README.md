@@ -14,8 +14,9 @@ The router is keyword / rule based. The first matching rule wins. Numbers always
 - cited knowledge-base files under `agent/kb/`
 - the suite catalog in `agent/fixtures/suites.json`
 - live Meridian ticket fields from `GET /api/jira` and `GET /api/jira/case/{id}` (no cache, never sample data as live)
+- Meridian UI steps from `agent/kb/ui-catalog.json` (Playwright from the catalog, or a GET fallback)
 
-A language model is **optional rephrase only**. This sample ships with the model off (`agent/summarizer.py`). A model does not pick tools, invent metrics, or set RCA.
+A language model is **optional rephrase only**. This sample ships with the model off (`agent/summarizer.py`). A model does not pick tools, invent metrics, set RCA, or write UI steps.
 
 ## Live Meridian tickets (optional)
 
@@ -43,6 +44,57 @@ Base URL is `MERIDIAN_BASE_URL`, default `https://meridian-4b89.apps.grok.bot`. 
 
 The agent never stores Jira tokens. Tokens, if any, stay on the Meridian desk. This connector does not talk to Splunk or Datadog.
 
+## Meridian UI catalog (January Eric walkthrough)
+
+Same idea as the API catalog (`agent/kb/endpoints.json`): named screens, ordered steps, locators, expected result, and an API fallback if the UI is down. The handler does **not** guess clicks.
+
+Inspected on the hosted desk (2026-12-15 IST): there is **no toast**. The catalog “alert” is the existing rose attention banner (`N cases need attention now` plus the triangle icon). Chat says **demo alert from catalog**. No extra fake toast was added to the desk.
+
+**Exact chat lines**
+
+```text
+check alert is present on Meridian
+how do I get to that alert
+is there a toast
+```
+
+What you should see:
+
+- `pass` or `fail` first
+- catalog screen id + goal (`attention_banner` / `alert present`)
+- honesty line: demo alert from catalog — existing attention banner, not a toast
+- ordered catalog steps (or Playwright steps that actually ran)
+- if Playwright is missing or the UI is down: GET `/` (or the screen’s `api_fallback`) instead of invented locators
+- RCA in plain language (`Ruled out` / `Not the cause`)
+- cost line: no paid model wrote the steps
+
+`How many alerts are in DataHub?` still hits the DataHub incidents fixture. That is a different catalog.
+
+**Live vs fallback**
+
+| Path | Live | Fixture / fallback |
+| --- | --- | --- |
+| Attention banner, Open cases, Reset demo, telemetry on CS-4391 | Hosted HTML at `MERIDIAN_BASE_URL` (default `https://meridian-4b89.apps.grok.bot`) | GET the same path and look for catalog strings if Playwright cannot run |
+| Live Jira widget empty/checking | Same desk; `Connect Jira` / `Checking Jira…` | `GET /api/jira` — hosted visitor gate is HTTP 401 `unauthorized`, not sample tickets as live |
+
+**Cost:** rules + catalog + Playwright/GET. No paid LLM in this path (not $6–7 per case). Optional model rephrase only after the numbers/result exist (`agent/summarizer.py`, ships off).
+
+Playwright tests are a **separate tree**. Root `pytest` never collects them and never imports Playwright:
+
+```bash
+pytest                                          # API + routing, including catalog fallback tests
+cd ui && pip install -r requirements.txt
+playwright install chromium
+pytest                                          # catalog paths only
+pytest --alluredir=../reports/allure-ui-catalog # Allure for this suite only
+```
+
+API Allure (optional, this suite of tests only when you pass a dir):
+
+```bash
+pytest --alluredir=reports/allure-api
+```
+
 ## Run locally
 
 ```bash
@@ -58,6 +110,8 @@ CLI:
 
 ```bash
 python -m agent "Which pods are crashing or restarting after OOM?"
+python -m agent "check alert is present on Meridian"
+python -m agent "how do I get to that alert"
 ```
 
 ## Meridian demo-data agent (separate)
@@ -101,7 +155,9 @@ Lab login in fixtures is fictional `emuser` / `empass`. Charts, asset counts, an
 
 - `agent/` — router, handlers, RCA engine, security engine, KB, recipes, fixtures
 - `agent/demo_data/` — separate create/reset/seed agent (templates, adapters, reset)
-- `tests/` — pytest for routing, RCA, security, app health, and demo-data factory/reset
+- `agent/kb/ui-catalog.json` — Meridian UI screens, locators, steps, API fallbacks
+- `tests/` — pytest for routing, RCA, security, app health, demo-data factory/reset, and UI-catalog routes (no Playwright)
+- `ui/` — Playwright catalog tests (`ui/pytest.ini`, `ui/tests`, `ui/agent.md`). Never mixed into `tests/`
 - `requirements.txt` — pytest
 
 ## Honesty

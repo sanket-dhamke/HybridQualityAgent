@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -9,5 +10,10 @@ htmlcov/
 .env
 .idea/
 .vscode/
+.allure/
+reports/
+playwright-report/
+test-results/
+.playwright-browsers/
 agent/demo_data/store/*.json
 agent/demo_data/store/images/

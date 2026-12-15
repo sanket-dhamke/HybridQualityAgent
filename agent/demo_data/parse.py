@@ -9,9 +9,8 @@ MAX_CASES = 500
 DEFAULT_CASES = 10
 
 _RESET = re.compile(
-    r"\b(?:reset|wipe|erase|clear|delete)\b.*\b(?:meridian|demo)\b"
-    r"|\b(?:meridian|demo)\b.*\b(?:reset|wipe|erase)\b"
-    r"|\breset(?:\s+the)?\s+demo\b",
+    r"^(?:please )?(?:reset|wipe|erase|clear|delete)\b.+\b(?:meridian|demo)\b"
+    r"|\breset meridian\b",
     re.I,
 )
 _SEED = re.compile(r"\b(?:re)?seed\b", re.I)
