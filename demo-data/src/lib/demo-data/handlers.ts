@@ -126,6 +126,10 @@ export function formatResult(
       `queue: ${tickets.length} native-looking tickets rendered ` +
         "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, linked evidence).",
     );
+    lines.push(
+      "overlay: dummy tickets also stored for the Meridian desk at /overlay " +
+        "(https://labeled-cases.apps.grok.bot/overlay).",
+    );
   }
   for (const batch of batches) {
     const extra = `  extras=${(batch.extras || []).join(",") || "none"}`;

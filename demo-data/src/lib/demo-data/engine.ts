@@ -3,6 +3,7 @@ import { generateCases } from "./factory";
 import { jiraLiveConfigured } from "./jira-live";
 import { LIVE_MAX_CASES } from "./jira-session";
 import { parseRequest, type ParsedRequest } from "./parse";
+import { clearOverlay, writeOverlay } from "./overlay";
 import { TICKET_PREVIEW_CAP, ticketsFromCases, type TicketPreview } from "./preview";
 
 export const LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.";
@@ -108,6 +109,7 @@ export async function runRequest(
   if (intent === "reset") {
     try {
       const wipe = await resetAll();
+      await clearOverlay();
       const openCounts = await snapshotCounts();
       const failed = Object.values(wipe).some((item) => Number(item.failed || 0) > 0);
       return {
@@ -167,6 +169,7 @@ export async function runRequest(
   let failed = 0;
   const keys: string[] = [];
   const tickets: TicketPreview[] = [];
+  const overlayTickets: TicketPreview[] = [];
   const errors: string[] = [];
   try {
     if (replace) {
@@ -206,10 +209,10 @@ export async function runRequest(
         evidenceOpen: batch.evidence_open,
       });
       const result = await ensureCases(batch.adapter, cases, false);
+      const shapedTickets = ticketsFromCases(batch.adapter, cases);
       const take = Math.min(8, TICKET_PREVIEW_CAP - tickets.length);
-      if (take > 0) {
-        tickets.push(...ticketsFromCases(batch.adapter, cases).slice(0, take));
-      }
+      if (take > 0) tickets.push(...shapedTickets.slice(0, take));
+      overlayTickets.push(...shapedTickets.slice(0, 80 - overlayTickets.length));
       created += Number(result.created || 0);
       skipped += Number(result.skipped || 0);
       failed += Number(result.failed || 0);
@@ -233,6 +236,7 @@ export async function runRequest(
         keys: result.keys || [],
       });
     }
+    if (overlayTickets.length) await writeOverlay(overlayTickets);
     const snapshot = await snapshotCounts();
     const uniqueModes = [...new Set(modes)];
     return {

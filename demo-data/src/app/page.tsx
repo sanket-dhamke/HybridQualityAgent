@@ -123,7 +123,9 @@ export default function Page() {
         <a href={MERIDIAN} target="_blank" rel="noreferrer">
           meridian-4b89.apps.grok.bot
         </a>
-        . No live Jira, Salesforce, or SAP accounts — same dummy queues for every system.
+        . No live Jira, Salesforce, or SAP accounts. After create, the shared dummy queue is at{" "}
+        <a href="/overlay">/overlay</a>
+        . The Helios samples on the Meridian desk stay until that app reads this overlay.
       </p>
       <p className="hint">
         Try <code>create 8 salesforce cases with comments, CRM</code>,{" "}
