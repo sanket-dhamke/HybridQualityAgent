@@ -1,4 +1,9 @@
-import { readOverlay, ticketsToDeskCases, ticketsToOpenIssues } from "@/lib/demo-data/overlay";
+import {
+  deskCasesToClosed,
+  readOverlay,
+  ticketsToDeskCases,
+  ticketsToOpenIssues,
+} from "@/lib/demo-data/overlay";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +24,9 @@ export async function OPTIONS() {
 
 export async function GET() {
   const overlay = await readOverlay();
-  const cases = ticketsToDeskCases(overlay.tickets, overlay.updatedAt);
+  const desk = ticketsToDeskCases(overlay.tickets, overlay.updatedAt);
+  const cases = desk.filter((item) => item.open);
+  const closed = deskCasesToClosed(desk);
   const openIssues = ticketsToOpenIssues(overlay.tickets);
   return Response.json(
     {
@@ -27,6 +34,7 @@ export async function GET() {
       dummy: true,
       tickets: overlay.tickets,
       cases,
+      closed,
       openIssues,
       updatedAt: overlay.updatedAt,
     },

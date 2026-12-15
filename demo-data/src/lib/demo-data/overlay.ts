@@ -22,6 +22,72 @@ const CASE_PREFIX: Record<string, string> = {
   zendesk: "ZD",
 };
 
+/** Helios catalog fields so recommendAll / accept / record work like CS-4390. */
+const HELIOS_DNA: {
+  product: string;
+  symptoms: string[];
+  errorCodes: string[];
+  telemetryIds: string[];
+  queue: "L1" | "L2" | "L3" | "Engineering";
+}[] = [
+  {
+    product: "Runtime",
+    symptoms: ["control plane latency", "etcd fsync", "disk watermark"],
+    errorCodes: ["ETCD-FSYNC-91"],
+    telemetryIds: ["t-etcd"],
+    queue: "Engineering",
+  },
+  {
+    product: "Edge Gateway",
+    symptoms: ["502", "handshake failure", "certificate rotation"],
+    errorCodes: ["EDGE-TLS-014"],
+    telemetryIds: ["t-tls"],
+    queue: "Engineering",
+  },
+  {
+    product: "Identity",
+    symptoms: ["login loop", "scim push", "session cookie"],
+    errorCodes: ["IDP-SESSION-22"],
+    telemetryIds: ["t-sso"],
+    queue: "L1",
+  },
+  {
+    product: "Commerce",
+    symptoms: ["usage meter", "invoice mismatch"],
+    errorCodes: ["BILL-METER-08"],
+    telemetryIds: ["t-meter"],
+    queue: "L2",
+  },
+  {
+    product: "Runtime",
+    symptoms: ["pod eviction", "scheduling"],
+    errorCodes: ["K8S-EVICT-11"],
+    telemetryIds: ["t-evict"],
+    queue: "L2",
+  },
+  {
+    product: "Data",
+    symptoms: ["audit export", "pipeline lag"],
+    errorCodes: ["AUDIT-PIPE-04"],
+    telemetryIds: ["t-audit"],
+    queue: "L2",
+  },
+  {
+    product: "Edge Gateway",
+    symptoms: ["dns lookup", "resolver timeout"],
+    errorCodes: ["EDGE-DNS-03"],
+    telemetryIds: ["t-dns"],
+    queue: "L1",
+  },
+  {
+    product: "Identity",
+    symptoms: ["api keys", "rotation"],
+    errorCodes: ["IDP-KEYS-19"],
+    telemetryIds: ["t-keys"],
+    queue: "L2",
+  },
+];
+
 /** Meridian `OpenCase` plus source-system fields for logos on the desk. */
 export type MeridianDeskCase = {
   id: string;
@@ -42,7 +108,32 @@ export type MeridianDeskCase = {
   telemetryIds: string[];
   requester: string;
   requesterRole: string;
+  sourceAdapter: string;
   open: boolean;
+};
+
+export type MeridianClosedCase = {
+  id: string;
+  ticketKey: string;
+  sourceAdapter: string;
+  system: string;
+  title: string;
+  product: string;
+  symptoms: string[];
+  errorCodes: string[];
+  rootCause: string;
+  steps: string[];
+  articleIds: string[];
+  tier: "L1" | "L2" | "L3" | "Engineering";
+  escalated: boolean;
+  unnecessaryEscalation: boolean;
+  hours: number;
+  customerId: string;
+  severity: MeridianDeskCase["severity"];
+  resolvedBy: string;
+  skills: string[];
+  resolvedAt: string;
+  outcome: "resolved";
 };
 
 export type MeridianOpenIssue = {
@@ -88,32 +179,61 @@ export function ticketsToDeskCases(
     const n = index + 1;
     const severity = severityFor(ticket.priority);
     const id = deskCaseId(ticket.adapter, n);
+    const dna = HELIOS_DNA[(n - 1) % HELIOS_DNA.length];
     return {
       id,
       ticketKey: ticket.key,
       adapter: ticket.adapter,
+      sourceAdapter: ticket.adapter,
       system: ticket.system,
       title: ticket.summary,
       body: ticket.description,
-      product: ticket.system,
-      symptoms: ticket.summary
-        .split(/[,\-–]/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .slice(0, 3),
-      errorCodes: [],
+      product: dna.product,
+      symptoms: dna.symptoms,
+      errorCodes: dna.errorCodes,
       customerId: CUSTOMERS[(n - 1) % CUSTOMERS.length],
       severity,
       slaHoursRemaining: { S1: 2, S2: 8, S3: 24, S4: 48 }[severity],
       openedAt: stamp,
       channel: ticket.system,
-      queue: severity === "S1" ? "Engineering" : severity === "S2" ? "L1" : "L2",
-      telemetryIds: [],
+      queue: severity === "S1" ? "Engineering" : dna.queue,
+      telemetryIds: dna.telemetryIds,
       requester: ticket.reporter,
       requesterRole: "Customer",
       open: ticket.open,
     };
   });
+}
+
+export function deskCasesToClosed(cases: MeridianDeskCase[]): MeridianClosedCase[] {
+  return cases
+    .filter((item) => !item.open)
+    .map((item) => ({
+      id: item.id,
+      ticketKey: item.ticketKey,
+      sourceAdapter: item.sourceAdapter,
+      system: item.system,
+      title: item.title,
+      product: item.product,
+      symptoms: item.symptoms,
+      errorCodes: item.errorCodes,
+      rootCause: `${item.system} ticket ${item.ticketKey} was already closed in the dummy tenant.`,
+      steps: [
+        "Confirm the source ticket is done.",
+        "Keep the same owner and skills on this desk.",
+      ],
+      articleIds: [],
+      tier: item.queue === "Engineering" ? "Engineering" : item.queue,
+      escalated: item.queue === "Engineering",
+      unnecessaryEscalation: false,
+      hours: 3,
+      customerId: item.customerId,
+      severity: item.severity,
+      resolvedBy: "p-priya",
+      skills: [],
+      resolvedAt: item.openedAt,
+      outcome: "resolved",
+    }));
 }
 
 export function ticketsToOpenIssues(tickets: TicketPreview[]): MeridianOpenIssue[] {
