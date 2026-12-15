@@ -117,12 +117,10 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Create dummy Jira, Salesforce, SAP, ServiceNow, and Zendesk tickets here. They are meant to
-        show on the Meridian desk as cases — the same case-intelligence page as{" "}
-        <a href={`${MERIDIAN}cases/CS-4390`} target="_blank" rel="noreferrer">
-          CS-4390
-        </a>
-        — with that system’s logo on the list. Labeled <strong>meridian-demo</strong>. No live
+        Create dummy Jira, Salesforce, SAP, ServiceNow, and Zendesk tickets here. Stay in this
+        window. They belong on the Meridian desk as GaussIQ cases (SLA, recommended path, account,
+        telemetry) with that system’s logo — not a new tab, and not a sample Helios case. Open{" "}
+        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>. No live
         Jira, Salesforce, or SAP accounts.
       </p>
       <p className="hint">

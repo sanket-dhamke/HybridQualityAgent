@@ -88,7 +88,7 @@ export function TicketBoard({ tickets, total }: { tickets: TicketPreview[]; tota
                   {ticket.account} · {ticket.priority}
                 </p>
                 <dl>
-                  {ticket.fields.slice(0, 5).map((field) => (
+                  {ticket.fields.map((field) => (
                     <div key={field.label}>
                       <dt>{field.label}</dt>
                       <dd>{field.value}</dd>

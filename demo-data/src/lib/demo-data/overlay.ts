@@ -180,6 +180,19 @@ export function ticketsToDeskCases(
     const severity = severityFor(ticket.priority);
     const id = deskCaseId(ticket.adapter, n);
     const dna = HELIOS_DNA[(n - 1) % HELIOS_DNA.length];
+    const fieldLines = ticket.fields.map((field) => `${field.label}: ${field.value}`).join("\n");
+    const commentLines = ticket.comments
+      .map((comment) => `${comment.author}: ${comment.body}`)
+      .join("\n");
+    const body = [
+      ticket.description,
+      fieldLines && `Source fields\n${fieldLines}`,
+      commentLines && `Comments\n${commentLines}`,
+      ticket.hasLog ? "Work log attached on the dummy ticket." : "",
+      ticket.hasImage ? "Screenshot attached on the dummy ticket." : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     return {
       id,
       ticketKey: ticket.key,
@@ -187,7 +200,7 @@ export function ticketsToDeskCases(
       sourceAdapter: ticket.adapter,
       system: ticket.system,
       title: ticket.summary,
-      body: ticket.description,
+      body,
       product: dna.product,
       symptoms: dna.symptoms,
       errorCodes: dna.errorCodes,

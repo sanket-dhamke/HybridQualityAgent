@@ -13,11 +13,9 @@ export default function OverlayPage() {
         as cases (the CS-4390 case-intelligence page), with each system’s logo — not on this page.
       </p>
       <p className="lede">
-        Open{" "}
-        <a href={MERIDIAN} target="_blank" rel="noreferrer">
-          meridian-4b89.apps.grok.bot/cases
-        </a>
-        .
+        Stay in this window and open{" "}
+        <a href={MERIDIAN}>meridian-4b89.apps.grok.bot/cases</a>. Dummy tickets are GaussIQ cases
+        there, not a new tab.
       </p>
     </main>
   );

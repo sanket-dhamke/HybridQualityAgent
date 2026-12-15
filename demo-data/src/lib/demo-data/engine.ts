@@ -103,7 +103,7 @@ export async function runRequest(
   const spec = parsed ?? parseRequest(question);
   const intent = spec.intent;
   const adapterName = spec.adapter;
-  const extras = spec.extras;
+  const extras = spec.extras.length ? spec.extras : ["comments", "log", "crm", "image"];
   const count = spec.count;
 
   if (intent === "reset") {
@@ -144,7 +144,7 @@ export async function runRequest(
     }
   }
 
-  const batches = spec.batches.length
+  const batches = (spec.batches.length
     ? spec.batches
     : [
         {
@@ -158,7 +158,11 @@ export async function runRequest(
           evidence_closed: 0,
           evidence_open: 0,
         },
-      ];
+      ]
+  ).map((batch) => ({
+    ...batch,
+    extras: batch.extras.length ? batch.extras : extras,
+  }));
   const replace = intent === "seed";
   let deleted = 0;
   let wipe: Record<string, unknown> = {};

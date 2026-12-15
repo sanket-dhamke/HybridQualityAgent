@@ -149,9 +149,9 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
           : `Has evidence from ${ticketKey(adapter, source)}`,
       });
     }
-    const comments = item.comments.slice(0, 2).map((entry) => ({
+    const comments = item.comments.map((entry) => ({
       author: entry.author,
-      body: entry.body.slice(0, 280),
+      body: entry.body,
     }));
     return {
       adapter,
@@ -163,7 +163,7 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
       assignee: item.assignee || "Unassigned",
       reporter: item.reporter,
       account: (item.crm || item.account).name,
-      description: item.description.slice(0, 420),
+      description: item.description,
       comments,
       open: item.open,
       fields: fieldsFor(adapter, item),

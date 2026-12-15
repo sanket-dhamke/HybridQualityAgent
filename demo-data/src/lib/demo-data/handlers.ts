@@ -128,8 +128,8 @@ export function formatResult(
     );
     lines.push(
       "desk: dummy cases stored for Meridian " +
-        "(https://meridian-4b89.apps.grok.bot/cases) with system logos. " +
-        "Not the labeled-cases overlay page.",
+        "(https://meridian-4b89.apps.grok.bot/cases) in this same window — " +
+        "GaussIQ case pages with system logos. Not a new tab, not CS-4390, not the overlay page.",
     );
   }
   for (const batch of batches) {
