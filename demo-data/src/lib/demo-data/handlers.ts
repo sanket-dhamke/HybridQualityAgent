@@ -14,6 +14,7 @@ export type ChatResult = {
   report?: EngineResult;
   source_kind?: string;
   source_label?: string;
+  need_credentials?: boolean;
 };
 
 const CITATIONS = [

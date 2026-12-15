@@ -1,5 +1,7 @@
 import { ensureCases, jiraMode, resetAll, resetLabeled, snapshotCounts } from "./adapters";
 import { generateCases } from "./factory";
+import { jiraLiveConfigured } from "./jira-live";
+import { LIVE_MAX_CASES } from "./jira-session";
 import { parseRequest, type ParsedRequest } from "./parse";
 
 export const LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.";
@@ -77,7 +79,9 @@ export async function runRequest(
   const intent = spec.intent;
   const adapterName = spec.adapter;
   const extras = spec.extras;
-  const count = spec.count;
+  const count = jiraLiveConfigured()
+    ? Math.min(spec.count, LIVE_MAX_CASES)
+    : spec.count;
 
   if (intent === "reset") {
     try {

@@ -1,5 +1,6 @@
 import { LAB_NOTE } from "./engine";
 import { createCases, resetDemo, seedDemo, type ChatResult } from "./handlers";
+import { jiraLiveConfigured } from "./jira-live";
 
 export const DEMO_DATA_CHIPS = [
   "create 100 Jira-like cases",
@@ -107,6 +108,26 @@ export async function route(question: string): Promise<ChatResult> {
   }
   const rule = matchRule(text);
   if (!rule) return fallback(text);
+  if (!jiraLiveConfigured()) {
+    return {
+      question: text,
+      route: rule.route,
+      source: "handler:need_credentials",
+      tools: [],
+      answer:
+        "Enter your Atlassian email and API token above, then send reset / create / seed again.\n" +
+        "Site is your Jira Cloud host (https://….atlassian.net). Project key limits labeled deletes to that project.\n" +
+        "Create a token at https://id.atlassian.com/manage-profile/security/api-tokens\n" +
+        "The token stays in this browser tab and is sent only to this app’s server. It is never stored in git.",
+      metrics: null,
+      citations: ["agent/kb/demo_data.md"],
+      ui: "demo_data",
+      caveat: LAB_NOTE,
+      source_kind: "handler",
+      source_label: "Demo-data agent · templates (no LLM per ticket)",
+      need_credentials: true,
+    };
+  }
   const result = await rule.handler(text);
   result.route = rule.route;
   result.source = rule.source;

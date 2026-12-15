@@ -1,27 +1,29 @@
 import type { GeneratedCase } from "./factory";
 import { DEMO_LABEL, indexLabel, isOpen } from "./factory";
+import { getJiraCreds } from "./jira-session";
 import type { DemoRecord } from "./store";
 
 const TIMEOUT_MS = 20_000;
 
+function creds() {
+  return getJiraCreds();
+}
+
 function token(): string {
-  return (process.env["JIRA_API_" + "TOKEN"] || "").trim();
+  return (creds()?.token || "").trim();
 }
 
 export function jiraLiveConfigured(): boolean {
-  return Boolean(
-    (process.env.JIRA_BASE_URL || "").trim() &&
-      (process.env.JIRA_EMAIL || "").trim() &&
-      token(),
-  );
+  const session = creds();
+  return Boolean(session?.baseUrl && session.email && session.token && session.projectKey);
 }
 
 function baseUrl(): string {
-  return (process.env.JIRA_BASE_URL || "").trim().replace(/\/+$/, "");
+  return (creds()?.baseUrl || "").replace(/\/+$/, "");
 }
 
 function projectKey(): string {
-  return (process.env.JIRA_PROJECT_KEY || "MER").trim() || "MER";
+  return (creds()?.projectKey || "MER").trim() || "MER";
 }
 
 function issueType(): string {
@@ -42,7 +44,7 @@ function adf(text: string) {
 }
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const raw = `${(process.env.JIRA_EMAIL || "").trim()}:${token()}`;
+  const raw = `${(creds()?.email || "").trim()}:${token()}`;
   const headers: Record<string, string> = {
     Authorization: `Basic ${Buffer.from(raw, "utf8").toString("base64")}`,
     Accept: "application/json",
@@ -127,7 +129,9 @@ function demoIndex(row: DemoRecord): number | null {
 export async function liveSearch(): Promise<DemoRecord[]> {
   const issues: DemoRecord[] = [];
   let start = 0;
-  const jql = encodeURIComponent(`labels = "${DEMO_LABEL}" ORDER BY created ASC`);
+  const jql = encodeURIComponent(
+    `project = "${projectKey()}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`,
+  );
   while (true) {
     const path = `/rest/api/3/search?jql=${jql}&startAt=${start}&maxResults=50&fields=summary,status,labels,assignee,reporter,comment,attachment`;
     const { status, parsed } = await liveRequest("GET", path);

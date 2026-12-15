@@ -30,7 +30,12 @@ npm run dev
 Open http://127.0.0.1:4010
 
 On this VM, fixtures persist in local PGlite (`.pglite/`). The published app uses
-the platform Postgres database so create / reset / seed survive restarts.
+the platform Postgres database so Salesforce/SAP fixtures survive restarts.
+
+Create / reset / seed against live Jira uses the Atlassian email and API token
+entered in the chat form. Tokens are never stored in git. Jira site must be
+`https` on `atlassian.net`. Reset/seed only deletes issues labeled `meridian-demo`
+in the project key you set.
 
 ## Live Jira vs fixture
 
