@@ -17,3 +17,6 @@ test-results/
 .playwright-browsers/
 agent/demo_data/store/*.json
 agent/demo_data/store/images/
+demo-data/.pglite/
+demo-data/.next/
+demo-data/node_modules/

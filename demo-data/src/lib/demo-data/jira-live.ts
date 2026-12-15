@@ -1,0 +1,275 @@
+import type { GeneratedCase } from "./factory";
+import { DEMO_LABEL, indexLabel, isOpen } from "./factory";
+import type { DemoRecord } from "./store";
+
+const TIMEOUT_MS = 20_000;
+
+function token(): string {
+  return (process.env["JIRA_API_" + "TOKEN"] || "").trim();
+}
+
+export function jiraLiveConfigured(): boolean {
+  return Boolean(
+    (process.env.JIRA_BASE_URL || "").trim() &&
+      (process.env.JIRA_EMAIL || "").trim() &&
+      token(),
+  );
+}
+
+function baseUrl(): string {
+  return (process.env.JIRA_BASE_URL || "").trim().replace(/\/+$/, "");
+}
+
+function projectKey(): string {
+  return (process.env.JIRA_PROJECT_KEY || "MER").trim() || "MER";
+}
+
+function issueType(): string {
+  return (process.env.JIRA_ISSUE_TYPE || "Task").trim() || "Task";
+}
+
+function adf(text: string) {
+  return {
+    type: "doc",
+    version: 1,
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: text || " " }],
+      },
+    ],
+  };
+}
+
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const raw = `${(process.env.JIRA_EMAIL || "").trim()}:${token()}`;
+  const headers: Record<string, string> = {
+    Authorization: `Basic ${Buffer.from(raw, "utf8").toString("base64")}`,
+    Accept: "application/json",
+    "User-Agent": "HybridQualityAgent-demo-data",
+  };
+  if (extra) Object.assign(headers, extra);
+  return headers;
+}
+
+async function liveRequest(
+  method: string,
+  path: string,
+  options?: {
+    payload?: unknown;
+    extraHeaders?: Record<string, string>;
+    rawBody?: Buffer;
+    contentType?: string;
+  },
+): Promise<{ status: number; parsed: unknown }> {
+  const url = baseUrl() + path;
+  const headers = authHeaders(options?.extraHeaders);
+  let body: Buffer | undefined;
+  if (options?.payload !== undefined) {
+    body = Buffer.from(JSON.stringify(options.payload), "utf8");
+    headers["Content-Type"] = "application/json";
+  } else if (options?.rawBody) {
+    body = options.rawBody;
+    if (options.contentType) headers["Content-Type"] = options.contentType;
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      body: body ? new Uint8Array(body) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch (error) {
+    const name = error instanceof Error ? error.constructor.name : "Error";
+    throw new Error(`Jira is not reachable (${name}). Token not shown.`);
+  }
+  const raw = Buffer.from(await response.arrayBuffer());
+  let parsed: unknown = {};
+  if (raw.length) {
+    try {
+      parsed = JSON.parse(raw.toString("utf8"));
+    } catch {
+      parsed = { raw: "non-json" };
+    }
+  }
+  return { status: response.status, parsed };
+}
+
+function labelsOf(row: DemoRecord): string[] {
+  const fields = row.fields && typeof row.fields === "object" ? (row.fields as DemoRecord) : {};
+  const labels = row.labels || fields.labels || [];
+  return Array.isArray(labels) ? labels.map((item) => String(item)) : [];
+}
+
+function statusOf(row: DemoRecord): string {
+  const fields = row.fields && typeof row.fields === "object" ? (row.fields as DemoRecord) : {};
+  const status = row.status || fields.status;
+  if (status && typeof status === "object") {
+    return String((status as { name?: string }).name || "");
+  }
+  return String(status || "");
+}
+
+function demoIndex(row: DemoRecord): number | null {
+  const prefix = `${DEMO_LABEL}-idx-`;
+  for (const label of labelsOf(row)) {
+    if (label.startsWith(prefix)) {
+      const value = Number.parseInt(label.slice(prefix.length), 10);
+      return Number.isFinite(value) ? value : null;
+    }
+  }
+  const raw = row.demo_index;
+  return raw ? Number(raw) : null;
+}
+
+export async function liveSearch(): Promise<DemoRecord[]> {
+  const issues: DemoRecord[] = [];
+  let start = 0;
+  const jql = encodeURIComponent(`labels = "${DEMO_LABEL}" ORDER BY created ASC`);
+  while (true) {
+    const path = `/rest/api/3/search?jql=${jql}&startAt=${start}&maxResults=50&fields=summary,status,labels,assignee,reporter,comment,attachment`;
+    const { status, parsed } = await liveRequest("GET", path);
+    if (status >= 400) {
+      throw new Error(`Jira search HTTP ${status}. Token not shown.`);
+    }
+    const batch =
+      parsed && typeof parsed === "object" && Array.isArray((parsed as { issues?: unknown }).issues)
+        ? ((parsed as { issues: unknown[] }).issues.filter(
+            (row) => row && typeof row === "object",
+          ) as DemoRecord[])
+        : null;
+    if (!batch) break;
+    issues.push(...batch);
+    if (batch.length < 50) break;
+    start += 50;
+    if (start > 5000) break;
+  }
+  return issues;
+}
+
+export async function liveReset(): Promise<{
+  deleted: number;
+  failed: number;
+  remaining_labeled: number;
+  mode: string;
+}> {
+  const issues = await liveSearch();
+  let deleted = 0;
+  let failed = 0;
+  for (const row of issues) {
+    const key = String(row.key || "").trim();
+    if (!key) continue;
+    const { status } = await liveRequest(
+      "DELETE",
+      `/rest/api/3/issue/${encodeURIComponent(key)}?deleteSubtasks=true`,
+    );
+    if (status === 204 || status === 200 || status === 404) deleted += 1;
+    else failed += 1;
+  }
+  const remaining = failed === 0 ? 0 : (await liveSearch()).length;
+  return { deleted, failed, remaining_labeled: remaining, mode: "jira-live" };
+}
+
+export async function liveEnsure(cases: GeneratedCase[]): Promise<{
+  created: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+  mode: string;
+  total: number;
+  open: number;
+  closed: number;
+}> {
+  const existing = new Map<number, DemoRecord>();
+  for (const row of await liveSearch()) {
+    const idx = demoIndex(row);
+    if (idx) existing.set(idx, row);
+  }
+  let created = 0;
+  let skipped = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  for (const item of cases) {
+    if (existing.has(item.index)) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      await liveCreate(item);
+      created += 1;
+    } catch (error) {
+      failed += 1;
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const rows = await liveSearch();
+  const open = rows.filter((row) => isOpen(statusOf(row))).length;
+  return {
+    created,
+    skipped,
+    failed,
+    errors: errors.slice(0, 5),
+    mode: "jira-live",
+    total: rows.length,
+    open,
+    closed: rows.length - open,
+  };
+}
+
+async function liveCreate(item: GeneratedCase): Promise<string> {
+  const payload = {
+    fields: {
+      project: { key: projectKey() },
+      summary: item.summary,
+      description: adf(item.description),
+      issuetype: { name: issueType() },
+      labels: [...item.labels, indexLabel(item.index)],
+    },
+  };
+  const { status, parsed } = await liveRequest("POST", "/rest/api/3/issue", { payload });
+  if (status >= 400) throw new Error(`Jira create HTTP ${status}. Token not shown.`);
+  const key = String((parsed as { key?: string } | null)?.key || "");
+  if (!key) throw new Error("Jira create returned no key. Token not shown.");
+  const path = `/rest/api/3/issue/${encodeURIComponent(key)}`;
+  for (const comment of item.comments) {
+    await liveRequest("POST", `${path}/comment`, { payload: { body: adf(comment.body) } });
+  }
+  if (item.log_text) {
+    await liveRequest("POST", `${path}/comment`, {
+      payload: { body: adf("[work log]\n" + item.log_text) },
+    });
+  }
+  if (item.image_png && item.image_name) {
+    await liveAttach(key, item.image_name, item.image_png);
+  }
+  return key;
+}
+
+async function liveAttach(key: string, filename: string, png: Buffer): Promise<void> {
+  const boundary = "----MeridianDemoBoundary";
+  const safeName = filename.split('"').join("");
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\n`, "utf8"),
+    Buffer.from(
+      `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n`,
+      "utf8",
+    ),
+    Buffer.from("Content-Type: image/png\r\n\r\n", "utf8"),
+    png,
+    Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"),
+  ]);
+  await liveRequest("POST", `/rest/api/3/issue/${encodeURIComponent(key)}/attachments`, {
+    rawBody: body,
+    contentType: `multipart/form-data; boundary=${boundary}`,
+    extraHeaders: { "X-Atlassian-Token": "no-check" },
+  });
+}
+
+export function liveCounts(rows: DemoRecord[]): { total: number; open: number; closed: number } {
+  const open = rows.filter((row) => isOpen(statusOf(row))).length;
+  return { total: rows.length, open, closed: rows.length - open };
+}
+
+export { labelsOf as liveLabelsOf, statusOf as liveStatusOf, demoIndex as liveDemoIndex };

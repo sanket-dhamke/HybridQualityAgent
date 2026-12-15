@@ -34,6 +34,8 @@ Tokens never go in git. Reset is idempotent and ignores unlabeled records.
 
 Stand-in: https://meridian-4b89.apps.grok.bot/ Dummy tenant. Not a GaussIQ clone.
 
+Hosted chat (same four lines, no CLI): `demo-data/` in this repo.
+
 ## Cost
 
 Eric’s bar: about **2 cents** of CPU to stamp 100 tickets from templates vs **$6–7** if a paid model wrote each one. This agent never calls a model per ticket.

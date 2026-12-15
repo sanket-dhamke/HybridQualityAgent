@@ -137,6 +137,14 @@ python -m agent.demo_data.reset
 
 The same four lines also work on `python -m agent`. Console answers are **PASS/FAIL + counts**.
 
+Hosted chat (same four lines, no CLI) lives in `demo-data/`. Local:
+
+```bash
+cd demo-data
+npm install
+npm run dev
+```
+
 Rules and templates fill every ticket. **No paid language model per ticket.** Eric’s cost bar: about **2 cents** of CPU to stamp 100 cases vs **$6–7** if a model wrote each one.
 
 | Mode | When | What happens |
