@@ -16,6 +16,7 @@ export type ChatResult = {
   source_kind?: string;
   source_label?: string;
   need_credentials?: boolean;
+  tickets?: EngineResult["tickets"];
 };
 
 const CITATIONS = [
@@ -141,6 +142,13 @@ export function formatResult(
   if (result.priority) {
     lines.push(`priority: ${result.priority} (P0 maps to Highest)`);
   }
+  const tickets = result.tickets || [];
+  if (tickets.length) {
+    lines.push(
+      `queue: ${tickets.length} native-looking tickets rendered ` +
+        "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, linked evidence).",
+    );
+  }
   for (const batch of batches) {
     const extra = `  extras=${(batch.extras || []).join(",") || "none"}`;
     const evidence =
@@ -185,5 +193,6 @@ export function formatResult(
     llm_per_ticket: false,
   };
   payload.report = result;
+  payload.tickets = result.tickets || [];
   return payload;
 }

@@ -1,6 +1,5 @@
 import { LAB_NOTE } from "./engine";
 import { createCases, resetDemo, seedDemo, type ChatResult } from "./handlers";
-import { jiraLiveConfigured } from "./jira-live";
 import { looksLikeDemoRequest, parseRequest } from "./parse";
 
 export const DEMO_DATA_CHIPS = [
@@ -8,6 +7,7 @@ export const DEMO_DATA_CHIPS = [
   "20 sap / jira / salesforce cases creation",
   "100 jira cases with logs, crm, images, evidence for 30",
   "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+  "create 8 salesforce cases with comments, CRM",
   "create 35 sap tickets",
   "create 35 jira cases with P0",
   "create 12 servicenow incidents",
@@ -126,29 +126,6 @@ export async function route(question: string): Promise<ChatResult> {
           : DEMO_DATA_RULES[2];
   }
   if (!rule) return fallback(text);
-  const spec = parseRequest(text);
-  if (spec.intent !== "reset" && !jiraLiveConfigured()) {
-    return {
-      question: text,
-      route: rule.route,
-      source: "handler:need_credentials",
-      tools: [],
-      answer:
-        "Enter your Atlassian email and API token above, click Save, then send that request again.\n" +
-        "Meridian lists live tickets from the connected Jira project. SAP, Salesforce, ServiceNow, and Zendesk " +
-        "are opened as labeled Jira issues in that project (with a [SAP] / [Salesforce] prefix).\n" +
-        "Site is your Jira Cloud host (https://….atlassian.net). Project key limits labeled deletes to that project.\n" +
-        "Create a token at https://id.atlassian.com/manage-profile/security/api-tokens\n" +
-        "The token stays in this browser tab and is sent only to this app’s server. It is never stored in git.",
-      metrics: null,
-      citations: ["agent/kb/demo_data.md"],
-      ui: "demo_data",
-      caveat: LAB_NOTE,
-      source_kind: "handler",
-      source_label: "Demo-data agent · templates (no LLM per ticket)",
-      need_credentials: true,
-    };
-  }
   const result = await rule.handler(text);
   result.route = rule.route;
   result.source = rule.source;

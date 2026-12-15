@@ -22,6 +22,7 @@ DEMO_DATA_CHIPS = [
     "20 sap / jira / salesforce cases creation",
     "100 jira cases with logs, crm, images, evidence for 30",
     "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+    "create 8 salesforce cases with comments, CRM",
     "create 35 jira cases with P0",
     "create 12 servicenow incidents",
     "make 8 zendesk tickets with comments",

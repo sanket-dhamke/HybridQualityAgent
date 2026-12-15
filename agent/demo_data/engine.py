@@ -9,6 +9,7 @@ from agent.demo_data.adapters import ADAPTERS, build_adapter
 from agent.demo_data.adapters.jira import JiraAdapter, jira_live_configured
 from agent.demo_data.factory import generate_cases, stamp_for_live
 from agent.demo_data.parse import parse_request
+from agent.demo_data.preview import TICKET_PREVIEW_CAP, tickets_from_cases
 
 LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant."
 LLM_COST_PER_100 = "~$6–7"
@@ -50,6 +51,8 @@ def run_request(
             "total": open_counts["total"],
             "wipe": wipe,
             "live_jira": any(item.get("mode") == "jira-live" for item in wipe.values()),
+            "keys": [],
+            "tickets": [],
             "cost": _cost_line(0),
         }
 
@@ -74,6 +77,7 @@ def run_request(
     created = skipped = failed = 0
     errors: list[str] = []
     keys: list[str] = []
+    tickets: list[dict[str, Any]] = []
     batch_results: list[dict[str, Any]] = []
     modes: list[str] = []
     try:
@@ -115,6 +119,9 @@ def run_request(
                 )
             else:
                 result = adapter.ensure(cases, replace=False)
+            take = min(8, TICKET_PREVIEW_CAP - len(tickets))
+            if take:
+                tickets.extend(tickets_from_cases(name, cases)[:take])
             created += int(result.get("created") or 0)
             skipped += int(result.get("skipped") or 0)
             failed += int(result.get("failed") or 0)
@@ -169,6 +176,7 @@ def run_request(
         "errors": errors[:8],
         "live_jira": any("jira-live" in str(mode) for mode in modes),
         "keys": keys,
+        "tickets": tickets,
         "cost": _cost_line(count),
         "show_open_count": bool(spec.get("show_open_count")),
         "batches": batch_results,
@@ -223,6 +231,8 @@ def _fail(
         "wipe": {},
         "errors": [error],
         "live_jira": mode == "jira-live",
+        "keys": [],
+        "tickets": [],
         "cost": _cost_line(count),
     }
 

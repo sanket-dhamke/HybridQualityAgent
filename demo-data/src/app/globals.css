@@ -24,7 +24,7 @@ button, textarea { font: inherit; }
 a { color: var(--accent); }
 
 .shell {
-  width: min(880px, calc(100% - 32px));
+  width: min(1120px, calc(100% - 32px));
   margin: 0 auto;
   min-height: 100vh;
   display: flex;
@@ -129,7 +129,7 @@ h1 {
   border-radius: 16px;
   padding: 16px;
   min-height: 360px;
-  max-height: min(58vh, 640px);
+  max-height: min(72vh, 920px);
   overflow: auto;
 }
 .msg {
@@ -200,3 +200,63 @@ h1 {
 }
 .empty { color: var(--muted); }
 .error { color: var(--fail); }
+.msg-text { white-space: pre-wrap; }
+.tk-board { margin-top: 14px; display: flex; flex-direction: column; gap: 16px; white-space: normal; }
+.tk-group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tk-mark { width: 28px; height: 28px; flex-shrink: 0; }
+.tk-system { margin: 0; font-weight: 700; color: #f3efe4; }
+.tk-sub { margin: 0; font-size: 12px; color: var(--muted); }
+.tk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.tk-card {
+  background: #fff;
+  color: #172b4d;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  min-width: 0;
+}
+.tk-card h3 { margin: 8px 0 4px; font-size: 15px; line-height: 1.35; }
+.tk-card-head { display: flex; align-items: center; gap: 8px; }
+.tk-key { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: #0052cc; }
+.tk-salesforce .tk-key { color: #0176d3; }
+.tk-sap .tk-key { color: #0a6ed1; }
+.tk-servicenow .tk-key { color: #293e40; }
+.tk-zendesk .tk-key { color: #17494d; }
+.tk-status {
+  margin-left: auto;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #dfe1e6;
+  color: #42526e;
+}
+.tk-status.open { background: #deebff; color: #0747a6; }
+.tk-status.closed { background: #e3fcef; color: #006644; }
+.tk-meta { margin: 0 0 8px; font-size: 12px; color: #6b778c; }
+.tk-card dl { margin: 0 0 8px; display: grid; gap: 4px; }
+.tk-card dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #6b778c; }
+.tk-card dd { margin: 0; font-size: 12px; }
+.tk-body { margin: 0; font-size: 12px; color: #42526e; }
+.tk-links { margin: 8px 0 0; padding-left: 16px; font-size: 12px; color: #0052cc; }
+.tk-comments { margin-top: 8px; padding-top: 8px; border-top: 1px solid #dfe1e6; }
+.tk-comments p { margin: 0 0 6px; font-size: 12px; color: #253858; }
+.tk-flags { margin: 8px 0 0; font-size: 11px; color: #6b778c; }
+.tk-more, .tk-rest { margin: 0; color: var(--muted); font-size: 13px; }
+.tk-more {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.tk-jira { border-top: 3px solid #0052cc; }
+.tk-salesforce { border-top: 3px solid #0176d3; }
+.tk-sap { border-top: 3px solid #f0ab00; }
+.tk-servicenow { border-top: 3px solid #81b5a1; }
+.tk-zendesk { border-top: 3px solid #17494d; }
+@media (max-width: 640px) {
+  .tk-grid { grid-template-columns: 1fr; }
+}

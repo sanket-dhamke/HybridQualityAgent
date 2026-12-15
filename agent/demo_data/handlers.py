@@ -117,6 +117,12 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
     )
     if result.get("priority"):
         lines.append(f"priority: {result.get('priority')} (P0 maps to Highest)")
+    tickets = result.get("tickets") or []
+    if tickets:
+        lines.append(
+            f"queue: {len(tickets)} native-looking tickets rendered "
+            "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, linked evidence)."
+        )
     for batch in batches:
         extra = f"  extras={','.join(batch.get('extras') or []) or 'none'}"
         ev = ""
@@ -162,4 +168,5 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         "llm_per_ticket": False,
     }
     payload["report"] = result
+    payload["tickets"] = list(result.get("tickets") or [])
     return payload

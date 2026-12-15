@@ -3,6 +3,7 @@ import { generateCases } from "./factory";
 import { jiraLiveConfigured } from "./jira-live";
 import { LIVE_MAX_CASES } from "./jira-session";
 import { parseRequest, type ParsedRequest } from "./parse";
+import { TICKET_PREVIEW_CAP, ticketsFromCases, type TicketPreview } from "./preview";
 
 export const LAB_NOTE = "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.";
 export const LLM_COST_PER_100 = "~$6–7";
@@ -50,6 +51,7 @@ export type EngineResult = {
   show_open_count?: boolean;
   batches?: EngineBatchResult[];
   priority?: string | null;
+  tickets?: TicketPreview[];
 };
 
 function costLine(count: number): string {
@@ -88,6 +90,7 @@ function fail(params: {
     errors: [params.error],
     live_jira: String(mode).includes("jira-live"),
     keys: [],
+    tickets: [],
     cost: costLine(params.count),
   };
 }
@@ -125,6 +128,7 @@ export async function runRequest(
         errors: [],
         live_jira: Object.values(wipe).some((item) => String(item.mode).includes("jira-live")),
         keys: [],
+        tickets: [],
         cost: costLine(0),
       };
     } catch (error) {
@@ -162,6 +166,7 @@ export async function runRequest(
   let skipped = 0;
   let failed = 0;
   const keys: string[] = [];
+  const tickets: TicketPreview[] = [];
   const errors: string[] = [];
   try {
     if (replace) {
@@ -201,6 +206,10 @@ export async function runRequest(
         evidenceOpen: batch.evidence_open,
       });
       const result = await ensureCases(batch.adapter, cases, false);
+      const take = Math.min(8, TICKET_PREVIEW_CAP - tickets.length);
+      if (take > 0) {
+        tickets.push(...ticketsFromCases(batch.adapter, cases).slice(0, take));
+      }
       created += Number(result.created || 0);
       skipped += Number(result.skipped || 0);
       failed += Number(result.failed || 0);
@@ -244,6 +253,7 @@ export async function runRequest(
       errors: errors.slice(0, 8),
       live_jira: modes.some((mode) => mode.includes("jira-live")),
       keys,
+      tickets,
       cost: costLine(count),
       show_open_count: Boolean(spec.show_open_count),
       batches: batchResults,

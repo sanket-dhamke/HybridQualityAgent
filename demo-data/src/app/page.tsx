@@ -1,5 +1,7 @@
 "use client";
 
+import { TicketBoard } from "@/components/TicketBoard";
+import type { TicketPreview } from "@/lib/demo-data/preview";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 const CHIPS = [
@@ -7,6 +9,7 @@ const CHIPS = [
   "20 sap / jira / salesforce cases creation",
   "100 jira cases with logs, crm, images, evidence for 30",
   "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
+  "create 8 salesforce cases with comments, CRM",
   "create 35 sap tickets",
   "create 35 jira cases with P0",
   "create 12 servicenow incidents",
@@ -35,6 +38,7 @@ type ChatResult = {
     llm_per_ticket?: boolean;
   } | null;
   source_label?: string;
+  tickets?: TicketPreview[];
 };
 
 type Message = {
@@ -79,11 +83,9 @@ export default function Page() {
     {
       role: "agent",
       text:
-        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk demo tickets in any wording.\n" +
-        "Templates fill each case. No paid language model per ticket.\n" +
-        "Save Atlassian email + API token first. Create then opens labeled issues in that Jira project, " +
-        "including SAP-shaped tickets, so Meridian can list them after Connect Jira.\n" +
-        "Personal Meridian lab — not affiliated with GaussIQ.",
+        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Dummy records are fine.\n" +
+        "Each ticket is drawn in that system's layout: keys, status, config fields, comments, and linked evidence.\n" +
+        "Save Atlassian email + token only if you also want live Jira. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
 
@@ -217,14 +219,13 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Hosted create / reset / seed for tickets labeled <strong>meridian-demo</strong>. Jira,
-        Salesforce, SAP, ServiceNow, and Zendesk. After Save, every system is opened as labeled
-        Jira issues in your project. Stand-in product:{" "}
+        Dummy tickets for a customer demo: Jira, Salesforce, SAP, ServiceNow, and Zendesk, each in
+        that product's look (key, status lozenge, config fields, logos, linked evidence). Labeled{" "}
+        <strong>meridian-demo</strong>. Stand-in:{" "}
         <a href={MERIDIAN} target="_blank" rel="noreferrer">
           meridian-4b89.apps.grok.bot
         </a>
-        . Public visitors there still see the Helios sample desk. Signed-in Connect Jira (same site
-        and project) overlays those live issues. Not a Grok Build sign-in.
+        . Save is optional — only for writing the same records into a live Jira project.
       </p>
       <form className="creds" onSubmit={onSave}>
         <label>
@@ -275,8 +276,9 @@ export default function Page() {
         </div>
       </form>
       <p className="hint">
-        Click <strong>Save</strong> after email and token. Then <code>create 35 sap tickets</code>{" "}
-        writes 35 labeled Jira issues. Create a token at{" "}
+        Try <code>create 8 salesforce cases with comments, CRM</code> or{" "}
+        <code>create 30 sap open, 20 sap closed, 5 closed evidence for 9 open</code>. Save is only
+        needed for live Jira. Token at{" "}
         <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">
           id.atlassian.com
         </a>
@@ -309,7 +311,7 @@ export default function Page() {
               {verdict ? (
                 <div className={`verdict ${verdict === "PASS" ? "pass" : "fail"}`}>{verdict}</div>
               ) : null}
-              <div>
+              <div className="msg-text">
                 {verdict && /^(PASS|FAIL)\b/.test(message.text)
                   ? message.text.replace(/^(PASS|FAIL)\s*/, "").replace(/^\n+/, "")
                   : message.text}
@@ -341,6 +343,12 @@ export default function Page() {
                     <span>deleted</span>
                   </div>
                 </div>
+              ) : null}
+              {message.result?.tickets?.length ? (
+                <TicketBoard
+                  tickets={message.result.tickets}
+                  total={Number(message.result.metrics?.created ?? message.result.tickets.length)}
+                />
               ) : null}
             </article>
           );

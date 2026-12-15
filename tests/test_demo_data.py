@@ -547,3 +547,45 @@ def test_servicenow_and_zendesk_fixtures(demo_store) -> None:
     tickets = load_json(demo_store / "zendesk_tickets.json")
     assert tickets[0]["status"] in {"open", "pending", "closed"}
     assert tickets[0]["comments"]
+
+
+def test_ticket_preview_shape() -> None:
+    from agent.demo_data.preview import ticket_key, tickets_from_cases
+
+    cases = generate_cases(
+        9,
+        ["comments"],
+        extras_count=9,
+        open_count=4,
+        closed_count=5,
+        evidence_closed=5,
+        evidence_open=4,
+    )
+    salesforce = tickets_from_cases("salesforce", cases)
+    assert salesforce[0]["key"] == ticket_key("salesforce", 1)
+    assert salesforce[0]["key"] == "00001001"
+    assert salesforce[0]["fields"][0]["label"] == "Record type"
+    sap = tickets_from_cases("sap", cases)
+    assert sap[0]["key"].startswith("SR-")
+    assert sap[0]["fields"][0]["label"] == "Processing type"
+    jira = tickets_from_cases("jira", cases)
+    assert jira[0]["key"] == "MER-DEMO-1"
+    assert jira[0]["fields"][0] == {"label": "Issue type", "value": "Task"}
+    snow = tickets_from_cases("servicenow", cases)
+    assert snow[0]["key"].startswith("INC")
+    zendesk = tickets_from_cases("zendesk", cases)
+    assert zendesk[0]["fields"][0]["label"] == "Channel"
+    assert any(item["links"] for item in sap)
+
+
+def test_create_without_jira_returns_native_tickets(demo_store) -> None:
+    result = demo_route("create 8 salesforce cases with comments, CRM")
+    assert result["metrics"]["verdict"] == "PASS"
+    tickets = result.get("tickets") or []
+    assert len(tickets) == 8
+    assert tickets[0]["adapter"] == "salesforce"
+    assert tickets[0]["fields"][0]["label"] == "Record type"
+    mixed = demo_route("20 sap / jira / salesforce cases creation")
+    adapters = {item["adapter"] for item in mixed["tickets"]}
+    assert adapters == {"sap", "jira", "salesforce"}
+    assert "native-looking tickets" in mixed["answer"]
