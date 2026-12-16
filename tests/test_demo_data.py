@@ -287,7 +287,7 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
             def __exit__(self, *_args):
                 return False
 
-        if method == "GET" and "/rest/api/3/search" in url:
+        if method == "POST" and url.endswith("/rest/api/3/search/jql"):
             issues = [
                 {
                     "key": row["key"],
@@ -295,7 +295,7 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
                 }
                 for i, row in enumerate(created)
             ]
-            return Resp(200, json.dumps({"issues": issues, "total": len(issues)}).encode())
+            return Resp(200, json.dumps({"issues": issues, "isLast": True}).encode())
         if method == "POST" and url.endswith("/rest/api/3/issue"):
             key = f"MER-{len(created) + 1}"
             created.append({"key": key})
@@ -316,6 +316,79 @@ def test_live_jira_create_and_reset_mocked(demo_store, monkeypatch) -> None:
     assert "unit-test-secret" not in result["answer"]
 
     reset = route(CHAT_RESET)
+    assert reset["metrics"]["verdict"] == "PASS"
+    assert len(deleted) == 2
+
+
+def test_live_sap_creates_jira_issues(demo_store, monkeypatch) -> None:
+    monkeypatch.setenv("JIRA_BASE_URL", "https://example.invalid")
+    monkeypatch.setenv("JIRA_EMAIL", "demo@example.invalid")
+    monkeypatch.setenv("JIRA_API_" + "TOKEN", "unit-test-secret")
+
+    created: list[dict] = []
+    deleted: list[str] = []
+
+    def fake_open(request, timeout=0):
+        url = request.get_full_url()
+        method = request.get_method()
+
+        class Resp:
+            def __init__(self, status: int, body: bytes):
+                self.status = status
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def getcode(self) -> int:
+                return self.status
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        if method == "POST" and url.endswith("/rest/api/3/search/jql"):
+            issues = [
+                {
+                    "key": row["key"],
+                    "fields": {
+                        "labels": row["labels"],
+                        "status": {"name": "To Do"},
+                    },
+                }
+                for row in created
+            ]
+            return Resp(200, json.dumps({"issues": issues, "isLast": True}).encode())
+        if method == "POST" and url.endswith("/rest/api/3/issue"):
+            payload = json.loads(request.data.decode("utf-8"))
+            fields = payload["fields"]
+            assert str(fields["summary"]).startswith("[SAP] ")
+            labels = list(fields["labels"])
+            assert "meridian-demo" in labels
+            assert "meridian-demo-src-sap" in labels
+            assert any(item.startswith("meridian-demo-sap-idx-") for item in labels)
+            key = f"MER-{len(created) + 1}"
+            created.append({"key": key, "labels": labels})
+            return Resp(201, json.dumps({"key": key, "id": "1"}).encode())
+        if method == "POST" and "/comment" in url:
+            return Resp(201, b"{}")
+        if method == "DELETE":
+            deleted.append(url)
+            return Resp(204, b"")
+        raise AssertionError(f"unexpected {method} {url}")
+
+    monkeypatch.setattr("agent.demo_data.adapters.jira.urllib.request.urlopen", fake_open)
+    result = route("create 2 sap tickets")
+    assert result["metrics"]["live_jira"] is True
+    assert result["metrics"]["created"] == 2
+    assert result["metrics"]["verdict"] == "PASS"
+    assert "sap-jira-live" in result["answer"]
+    assert "unit-test-secret" not in result["answer"]
+    assert len(created) == 2
+
+    reset = route("reset Meridian demo")
     assert reset["metrics"]["verdict"] == "PASS"
     assert len(deleted) == 2
 
@@ -377,3 +450,142 @@ def test_cli_demo_data_agent(demo_store) -> None:
     assert result["metrics"]["verdict"] == "PASS"
     assert result["metrics"]["created"] == 100
     assert result["answer"].startswith("PASS")
+
+
+def test_parse_mixed_sap_jira_salesforce() -> None:
+    spec = parse_request(">20 sap /jira/ salesforce cases creation")
+    assert spec["adapter"] == "mixed"
+    assert spec["count"] == 60
+    assert [row["adapter"] for row in spec["batches"]] == ["sap", "jira", "salesforce"]
+    assert all(row["count"] == 20 for row in spec["batches"])
+
+
+def test_parse_jira_extras_subset_and_p0() -> None:
+    rich = parse_request(
+        ">100 jira cases with logs , crm , images , and evidances must be there for 30 cases out of this"
+    )
+    assert rich["count"] == 100
+    assert rich["extras_count"] == 30
+    assert "evidence" in rich["extras"]
+    assert "log" in rich["extras"]
+    p0 = parse_request(">create 35 jira cases with P0 status")
+    assert p0["count"] == 35
+    assert p0["priority"] == "Highest"
+    assert p0["batches"][0]["priority"] == "Highest"
+
+
+def test_parse_sap_open_closed_evidence() -> None:
+    spec = parse_request(
+        ">create 30 sap cases in open state , 20 sap closed , out of close 5 cases are evidance for 9 open cases"
+    )
+    batch = spec["batches"][0]
+    assert batch["adapter"] == "sap"
+    assert batch["open_count"] == 30
+    assert batch["closed_count"] == 20
+    assert batch["count"] == 50
+    assert batch["evidence_closed"] == 5
+    assert batch["evidence_open"] == 9
+
+
+def test_mixed_create_writes_three_adapters(demo_store) -> None:
+    result = demo_route("20 sap /jira/ salesforce cases creation")
+    assert result["metrics"]["verdict"] == "PASS"
+    assert result["metrics"]["created"] == 60
+    assert len(load_json(demo_store / "sap_incidents.json")) == 20
+    assert len(load_json(demo_store / "jira_cases.json")) == 20
+    assert len(load_json(demo_store / "salesforce_cases.json")) == 20
+
+
+def test_jira_p0_and_subset_evidence(demo_store) -> None:
+    result = demo_route("create 35 jira cases with P0 status")
+    assert result["metrics"]["verdict"] == "PASS"
+    rows = load_json(demo_store / "jira_cases.json")
+    assert len(rows) == 35
+    assert all(row["fields"]["priority"]["name"] == "Highest" for row in rows)
+    assert "p0" in rows[0]["fields"]["labels"]
+
+    demo_store.joinpath("jira_cases.json").write_text("[]\n", encoding="utf-8")
+    rich = demo_route(
+        "100 jira cases with logs, crm, images, and evidances must be there for 30 cases out of this"
+    )
+    assert rich["metrics"]["created"] == 100
+    rows = load_json(demo_store / "jira_cases.json")
+    with_png = [row for row in rows if row["fields"].get("attachment")]
+    assert len(with_png) == 30
+    assert any(
+        "Evidence pack" in item["body"] for item in with_png[0]["fields"]["comment"]["comments"]
+    )
+
+
+def test_sap_open_closed_evidence_links(demo_store) -> None:
+    result = demo_route(
+        "create 30 sap cases in open state, 20 sap closed, out of close 5 cases are evidance for 9 open cases"
+    )
+    assert result["metrics"]["verdict"] == "PASS"
+    rows = load_json(demo_store / "sap_incidents.json")
+    assert len(rows) == 50
+    open_rows = [row for row in rows if row["UserStatus"] == "Open"]
+    closed_rows = [row for row in rows if row["UserStatus"] == "Completed"]
+    assert len(open_rows) == 30
+    assert len(closed_rows) == 20
+    evidenced = [row for row in closed_rows if row.get("evidence_for")]
+    assert len(evidenced) == 5
+    linked_open = {idx for row in evidenced for idx in row["evidence_for"]}
+    assert len(linked_open) == 9
+    assert any(row.get("evidence_from") for row in open_rows)
+
+
+def test_servicenow_and_zendesk_fixtures(demo_store) -> None:
+    snow = demo_route("create 12 servicenow incidents")
+    assert snow["metrics"]["created"] == 12
+    assert "servicenow-fixture" in snow["answer"]
+    incidents = load_json(demo_store / "servicenow_incidents.json")
+    assert incidents[0]["number"].startswith("INC")
+
+    zd = demo_route("make 8 zendesk tickets with comments")
+    assert zd["metrics"]["created"] == 8
+    tickets = load_json(demo_store / "zendesk_tickets.json")
+    assert tickets[0]["status"] in {"open", "pending", "closed"}
+    assert tickets[0]["comments"]
+
+
+def test_ticket_preview_shape() -> None:
+    from agent.demo_data.preview import ticket_key, tickets_from_cases
+
+    cases = generate_cases(
+        9,
+        ["comments"],
+        extras_count=9,
+        open_count=4,
+        closed_count=5,
+        evidence_closed=5,
+        evidence_open=4,
+    )
+    salesforce = tickets_from_cases("salesforce", cases)
+    assert salesforce[0]["key"] == ticket_key("salesforce", 1)
+    assert salesforce[0]["key"] == "00001001"
+    assert salesforce[0]["fields"][0]["label"] == "Record type"
+    sap = tickets_from_cases("sap", cases)
+    assert sap[0]["key"].startswith("SR-")
+    assert sap[0]["fields"][0]["label"] == "Processing type"
+    jira = tickets_from_cases("jira", cases)
+    assert jira[0]["key"] == "MER-DEMO-1"
+    assert jira[0]["fields"][0] == {"label": "Issue type", "value": "Task"}
+    snow = tickets_from_cases("servicenow", cases)
+    assert snow[0]["key"].startswith("INC")
+    zendesk = tickets_from_cases("zendesk", cases)
+    assert zendesk[0]["fields"][0]["label"] == "Channel"
+    assert any(item["links"] for item in sap)
+
+
+def test_create_without_jira_returns_native_tickets(demo_store) -> None:
+    result = demo_route("create 8 salesforce cases with comments, CRM")
+    assert result["metrics"]["verdict"] == "PASS"
+    tickets = result.get("tickets") or []
+    assert len(tickets) == 8
+    assert tickets[0]["adapter"] == "salesforce"
+    assert tickets[0]["fields"][0]["label"] == "Record type"
+    mixed = demo_route("20 sap / jira / salesforce cases creation")
+    adapters = {item["adapter"] for item in mixed["tickets"]}
+    assert adapters == {"sap", "jira", "salesforce"}
+    assert "native-looking tickets" in mixed["answer"]

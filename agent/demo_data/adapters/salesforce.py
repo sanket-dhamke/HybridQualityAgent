@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.demo_data.factory import DEMO_LABEL, GeneratedCase, is_open
+from agent.demo_data.live_bridge import reset_with_live
 from agent.demo_data.store import load_json, save_json, store_dir
 
 
@@ -38,7 +39,8 @@ class SalesforceAdapter:
         kept = [row for row in self._rows() if DEMO_LABEL not in (row.get("labels") or [])]
         deleted = len(self._rows()) - len(kept)
         save_json(self.file, kept)
-        return {"deleted": deleted, "remaining_labeled": 0, "mode": self.mode}
+        disk = {"deleted": deleted, "remaining_labeled": 0, "mode": self.mode}
+        return reset_with_live(self.name, self.store_path, disk)
 
     def ensure(self, cases: list[GeneratedCase], *, replace: bool = False) -> dict[str, Any]:
         if replace:

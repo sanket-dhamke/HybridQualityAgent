@@ -1,11 +1,15 @@
 from agent.demo_data.adapters.jira import JiraAdapter
 from agent.demo_data.adapters.salesforce import SalesforceAdapter
 from agent.demo_data.adapters.sap import SapAdapter
+from agent.demo_data.adapters.servicenow import ServiceNowAdapter
+from agent.demo_data.adapters.zendesk import ZendeskAdapter
 
 ADAPTERS = {
     "jira": JiraAdapter,
     "salesforce": SalesforceAdapter,
     "sap": SapAdapter,
+    "servicenow": ServiceNowAdapter,
+    "zendesk": ZendeskAdapter,
 }
 
 

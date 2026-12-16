@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from agent.demo_data.engine import LAB_NOTE, run_request
@@ -57,9 +58,17 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
     requested = int(result.get("count") or 0)
     created = int(result.get("created") or 0)
     total = int(result.get("total") or 0)
+    batches = result.get("batches") or []
     if intent == "reset":
         headline = f"{verdict}  reset Meridian demo (labeled {result.get('deleted') or 0} removed)"
         fraction = f"{result.get('deleted') or 0} labeled"
+    elif len(batches) > 1:
+        names = "/".join(str(item.get("adapter")) for item in batches)
+        headline = (
+            f"{verdict}  {intent} {requested} {names} cases "
+            f"({created} created, {total} labeled)"
+        )
+        fraction = f"{created}/{requested}"
     else:
         headline = (
             f"{verdict}  {intent} {requested} {result.get('adapter') or 'jira'} cases "
@@ -76,7 +85,22 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         else:
             lines.append("scope: labeled meridian-demo records only (disk fixtures; JIRA_* unset).")
     elif live:
-        lines.append("adapter: live Jira (JIRA_* set). Token not shown, not in git.")
+        lines.append(
+            "adapter: live Jira (JIRA_* set). SAP/Salesforce/ServiceNow/Zendesk "
+            "are opened as labeled Jira issues in that project so Meridian can list them."
+        )
+        keys = [str(item) for item in (result.get("keys") or []) if item]
+        if keys:
+            site = os.environ.get("JIRA_BASE_URL", "").strip().rstrip("/")
+            shown = keys[:12]
+            lines.append("jira keys: " + ", ".join(shown) + (" …" if len(keys) > 12 else ""))
+            if site:
+                lines.append("browse: " + site + "/browse/" + shown[0])
+        lines.append(
+            "Meridian: https://meridian-4b89.apps.grok.bot/ — public visitors see the Helios "
+            "sample desk. Live Jira tickets overlay after Connect Jira as a signed-in viewer, "
+            "same site and project."
+        )
     elif mode.startswith("jira"):
         lines.append("adapter: jira-fixture (JIRA_* unset — live Jira not used).")
     else:
@@ -91,6 +115,26 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         + (", ".join(extras) if extras else "none")
         + f"  comments/log/CRM/image flags={'on' if extras else 'off'}"
     )
+    if result.get("priority"):
+        lines.append(f"priority: {result.get('priority')} (P0 maps to Highest)")
+    tickets = result.get("tickets") or []
+    if tickets:
+        lines.append(
+            f"queue: {len(tickets)} native-looking tickets rendered "
+            "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, linked evidence)."
+        )
+    for batch in batches:
+        extra = f"  extras={','.join(batch.get('extras') or []) or 'none'}"
+        ev = ""
+        if int(batch.get("evidence_closed") or 0):
+            ev = (
+                f"  evidence: {batch.get('evidence_closed')} closed → "
+                f"{batch.get('evidence_open')} open"
+            )
+        lines.append(
+            f"batch {batch.get('adapter')}: created {batch.get('created')}  "
+            f"open {batch.get('open')}  closed {batch.get('closed')}  {batch.get('mode')}{extra}{ev}"
+        )
     lines.append(
         f"open: {result.get('open') or 0}  closed: {result.get('closed') or 0}  "
         f"labeled total: {total}"
@@ -119,8 +163,10 @@ def format_result(question: str, result: dict[str, Any], route: str | None = Non
         "total": total,
         "extras": extras,
         "live_jira": live,
+        "keys": list(result.get("keys") or []),
         "fraction": fraction,
         "llm_per_ticket": False,
     }
     payload["report"] = result
+    payload["tickets"] = list(result.get("tickets") or [])
     return payload
