@@ -231,8 +231,10 @@ export default function Page() {
       <h1>Meridian labeled cases</h1>
       <p className="lede">
         Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
-        comments, CRM, support engineer, work log, and attachments. Sign in, then use the Eric
-        chips: reset the env, then load Jira / Salesforce. Open{" "}
+        comments, CRM, support engineer, work log, and attachments. Live Jira tickets also get a
+        MERIDIAN-PATH comment with the resolve steps at create time (and on skip if that comment
+        is missing). Sign in, then use the Eric chips: reset the env, then load Jira / Salesforce.
+        Open{" "}
         <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
         (same window). Labeled <strong>meridian-demo</strong>. Never
         paste tokens in chat.

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { GeneratedCase } from "./factory";
 import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
+import { formatMeridianPath, pathAlreadyPosted } from "./meridian-path";
 import type { VisitorJira } from "./jira-session";
 import type { DemoRecord } from "./store";
 
@@ -61,16 +62,67 @@ function issueType(): string {
 }
 
 function adf(text: string) {
+  const lines = (text || " ").split("\n");
   return {
     type: "doc",
     version: 1,
-    content: [
-      {
-        type: "paragraph",
-        content: [{ type: "text", text: text || " " }],
-      },
-    ],
+    content: lines.map((line) => ({
+      type: "paragraph",
+      content: line.length ? [{ type: "text", text: line }] : [],
+    })),
   };
+}
+
+function extractAdf(node: unknown): string {
+  if (!node) return "";
+  if (typeof node === "string") return node;
+  if (typeof node !== "object") return "";
+  const rec = node as { text?: string; content?: unknown[] };
+  if (typeof rec.text === "string") return rec.text;
+  if (Array.isArray(rec.content)) return rec.content.map(extractAdf).join("\n");
+  return "";
+}
+
+function flattenComments(row?: DemoRecord): string {
+  if (!row) return "";
+  const fields = row.fields && typeof row.fields === "object" ? (row.fields as DemoRecord) : {};
+  const comment = (row.comment || fields.comment) as { comments?: unknown } | undefined;
+  const comments = Array.isArray(comment?.comments)
+    ? comment.comments
+    : Array.isArray(row.comments)
+      ? row.comments
+      : [];
+  return comments
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return "";
+      const rec = entry as { body?: unknown };
+      if (typeof rec.body === "string") return rec.body;
+      return extractAdf(rec.body);
+    })
+    .join("\n");
+}
+
+async function liveFillPath(key: string, item: GeneratedCase, existingRow?: DemoRecord): Promise<void> {
+  try {
+    if (pathAlreadyPosted(flattenComments(existingRow))) return;
+    if (!existingRow && item.comments.some((comment) => pathAlreadyPosted(comment.body))) return;
+    if (!existingRow) {
+      const got = await liveRequest(
+        "GET",
+        `/rest/api/3/issue/${encodeURIComponent(key)}?fields=comment`,
+      );
+      const parsed =
+        got.parsed && typeof got.parsed === "object" ? (got.parsed as DemoRecord) : undefined;
+      if (pathAlreadyPosted(flattenComments(parsed))) return;
+    }
+    await liveRequest("POST", `/rest/api/3/issue/${encodeURIComponent(key)}/comment`, {
+      payload: {
+        body: adf(formatMeridianPath({ summary: item.summary, index: item.index, key })),
+      },
+    });
+  } catch {
+    // Path fill is best-effort. Ticket create still succeeds.
+  }
 }
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -348,6 +400,8 @@ export async function liveEnsure(
   for (const item of cases) {
     if (existing.has(item.index)) {
       skipped += 1;
+      const existingKey = existing.get(item.index)?.key;
+      if (existingKey) await liveFillPath(String(existingKey), item, existing.get(item.index));
       continue;
     }
     try {
@@ -439,6 +493,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
   for (const comment of item.comments) {
     await liveRequest("POST", `${path}/comment`, { payload: { body: adf(comment.body) } });
   }
+  await liveFillPath(key, item);
   if (item.log_text) {
     await liveRequest("POST", `${path}/comment`, {
       payload: { body: adf("[work log]\n" + item.log_text) },

@@ -2,6 +2,7 @@ import casesTmpl from "./templates/cases.json";
 import commentsTmpl from "./templates/comments.json";
 import crmTmpl from "./templates/crm.json";
 import logsTmpl from "./templates/logs.json";
+import { formatMeridianPath } from "./meridian-path";
 import { demoPngBytes } from "./png";
 
 export const DEMO_LABEL = "meridian-demo";
@@ -154,6 +155,10 @@ export function generateCases(
         });
       });
     }
+    comments.push({
+      author: "Meridian",
+      body: formatMeridianPath({ summary, index }),
+    });
     let logText: string | null = null;
     if (extrasHere.includes("log")) {
       const second = index % 60;
