@@ -28,6 +28,7 @@ export type EngineBatchResult = {
   evidence_closed?: number;
   evidence_open?: number;
   keys?: string[];
+  projectKey?: string;
 };
 
 export type EngineResult = {
@@ -48,6 +49,7 @@ export type EngineResult = {
   errors: string[];
   live_jira: boolean;
   keys?: string[];
+  projectKey?: string;
   cost: string;
   show_open_count?: boolean;
   batches?: EngineBatchResult[];
@@ -215,10 +217,18 @@ export async function runRequest(
         evidenceOpen: batch.evidence_open || (wantEvidence ? 3 : 0),
       });
       const result = await ensureCases(batch.adapter, cases, false);
-      const shapedTickets = ticketsFromCases(batch.adapter, cases);
+      const liveKeys = result.keysByIndex || {};
+      const shapedTickets = ticketsFromCases(batch.adapter, cases, {
+        liveKeys,
+        projectKey: result.projectKey,
+      });
+      const preview =
+        String(result.mode || "").includes("jira-live")
+          ? shapedTickets.filter((ticket) => /^[A-Z][A-Z0-9]+-\d+$/.test(ticket.key))
+          : shapedTickets;
       const take = Math.min(12, TICKET_PREVIEW_CAP - tickets.length);
-      if (take > 0) tickets.push(...shapedTickets.slice(0, take));
-      overlayTickets.push(...shapedTickets.slice(0, 80 - overlayTickets.length));
+      if (take > 0) tickets.push(...preview.slice(0, take));
+      overlayTickets.push(...preview.slice(0, 80 - overlayTickets.length));
       created += Number(result.created || 0);
       skipped += Number(result.skipped || 0);
       failed += Number(result.failed || 0);
@@ -240,13 +250,20 @@ export async function runRequest(
         evidence_closed: batch.evidence_closed,
         evidence_open: batch.evidence_open,
         keys: result.keys || [],
+        projectKey: result.projectKey,
       });
     }
     if (overlayTickets.length) await writeOverlay(overlayTickets);
     const snapshot = await snapshotCounts();
     const uniqueModes = [...new Set(modes)];
+    const liveAttempt = uniqueModes.some((mode) => mode.includes("jira-live"));
+    const liveKeysOk = keys.filter((key) => /^[A-Z][A-Z0-9]+-\d+$/.test(key));
+    if (liveAttempt && liveKeysOk.length === 0 && errors.length === 0) {
+      errors.push("Live Jira created no issue keys. Token not shown.");
+    }
+    const liveClaim = liveAttempt && liveKeysOk.length > 0 && failed === 0;
     return {
-      ok: failed === 0,
+      ok: failed === 0 && (!liveAttempt || liveClaim),
       intent,
       adapter: adapterName,
       mode: uniqueModes.length === 1 ? uniqueModes[0] : "mixed",
@@ -261,8 +278,9 @@ export async function runRequest(
       total: snapshot.total,
       wipe,
       errors: errors.slice(0, 8),
-      live_jira: modes.some((mode) => mode.includes("jira-live")),
-      keys,
+      live_jira: liveClaim,
+      keys: liveAttempt ? liveKeysOk : keys,
+      projectKey: batchResults.find((item) => item.projectKey)?.projectKey,
       tickets,
       cost: costLine(count),
       show_open_count: Boolean(spec.show_open_count),

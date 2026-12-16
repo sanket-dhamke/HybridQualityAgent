@@ -1,5 +1,5 @@
 import { sql } from "../db";
-import type { TicketPreview } from "./preview";
+import { deskCaseId, type TicketPreview } from "./preview";
 
 const OVERLAY_CAP = 80;
 export const LABELED_CASES_URL = "https://labeled-cases.apps.grok.bot";
@@ -16,14 +16,6 @@ const CUSTOMERS = [
 
 const OWNERS = ["p-priya", "p-jonah", "p-samir", "p-luis", "p-amira", "p-helen"];
 const CHANNELS = ["Phone", "Email", "Chat", "Portal"];
-
-const CASE_PREFIX: Record<string, string> = {
-  jira: "JD",
-  salesforce: "SF",
-  sap: "SAP",
-  servicenow: "SN",
-  zendesk: "ZD",
-};
 
 /** Helios catalog so recommendAll / account / telemetry / record match CS-4390. */
 const HELIOS_DNA: {
@@ -240,11 +232,6 @@ export type MeridianOpenIssue = {
   priority: string | null;
   caseId: string | null;
 };
-
-function deskCaseId(adapter: string, index: number): string {
-  const prefix = CASE_PREFIX[adapter] || "JD";
-  return `${prefix}-${String(index).padStart(4, "0")}`;
-}
 
 function severityFor(priority: string): MeridianDeskCase["severity"] {
   const text = priority.toLowerCase();

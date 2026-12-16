@@ -56,7 +56,13 @@ function TicketCard({ ticket }: { ticket: TicketPreview }) {
       <div className="tk-card-head">
         <Mark adapter={ticket.adapter} />
         <div>
-          <span className="tk-key">{keyLabel}</span>
+          {ticket.caseUrl ? (
+            <a className="tk-key" href={ticket.caseUrl}>
+              {keyLabel}
+            </a>
+          ) : (
+            <span className="tk-key">{keyLabel}</span>
+          )}
           <p className="tk-system-line">{ticket.system}</p>
         </div>
         <span className={`tk-status ${ticket.open ? "open" : "closed"}`}>{ticket.status}</span>

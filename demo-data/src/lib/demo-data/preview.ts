@@ -10,6 +10,8 @@ export type TicketPreview = {
   adapter: string;
   system: string;
   key: string;
+  caseId: string;
+  caseUrl: string;
   summary: string;
   status: string;
   priority: string;
@@ -36,6 +38,29 @@ export type TicketPreview = {
   tier: string;
 };
 
+const DESK = "https://meridian-4b89.apps.grok.bot/";
+const CASE_PREFIX: Record<string, string> = {
+  jira: "JD",
+  salesforce: "SF",
+  sap: "SAP",
+  servicenow: "SN",
+  zendesk: "ZD",
+};
+
+export function deskCaseId(adapter: string, index: number): string {
+  const prefix = CASE_PREFIX[adapter] || "JD";
+  return `${prefix}-${String(index).padStart(4, "0")}`;
+}
+
+export function deskCaseUrl(adapter: string, index: number): string {
+  return `${DESK}cases/${deskCaseId(adapter, index)}`;
+}
+
+export type TicketRenderOptions = {
+  liveKeys?: Record<number, string>;
+  projectKey?: string;
+};
+
 const SYSTEM: Record<string, string> = {
   jira: "Jira",
   salesforce: "Salesforce",
@@ -44,7 +69,13 @@ const SYSTEM: Record<string, string> = {
   zendesk: "Zendesk",
 };
 
-export function ticketKey(adapter: string, index: number): string {
+export function ticketKey(
+  adapter: string,
+  index: number,
+  liveKeys?: Record<number, string>,
+): string {
+  const live = liveKeys?.[index]?.trim();
+  if (live) return live;
   if (adapter === "salesforce") return String(1000 + index).padStart(8, "0");
   if (adapter === "sap") return `SR-${String(index).padStart(12, "0")}`;
   if (adapter === "servicenow") return `INC${String(1000000 + index).padStart(7, "0")}`;
@@ -91,7 +122,7 @@ function nativePriority(adapter: string, item: GeneratedCase): string {
   return item.priority;
 }
 
-function fieldsFor(adapter: string, item: GeneratedCase): TicketField[] {
+function fieldsFor(adapter: string, item: GeneratedCase, projectKey?: string): TicketField[] {
   const account = item.crm || item.account;
   if (adapter === "salesforce") {
     return [
@@ -144,7 +175,7 @@ function fieldsFor(adapter: string, item: GeneratedCase): TicketField[] {
   }
   return [
     { label: "Issue type", value: "Task" },
-    { label: "Project", value: "MER · Meridian lab" },
+    { label: "Project", value: projectKey || "dummy · meridian-demo" },
     { label: "Reporter", value: item.reporter },
     { label: "Assignee", value: item.assignee || account.support_engineer },
     { label: "Labels", value: item.labels.filter((label) => !label.startsWith("meridian-demo-idx")).slice(0, 6).join(", ") },
@@ -154,25 +185,30 @@ function fieldsFor(adapter: string, item: GeneratedCase): TicketField[] {
   ];
 }
 
-export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): TicketPreview[] {
+export function ticketsFromCases(
+  adapter: string,
+  cases: GeneratedCase[],
+  options?: TicketRenderOptions,
+): TicketPreview[] {
+  const liveKeys = options?.liveKeys;
   const byIndex = new Map(cases.map((item) => [item.index, item]));
   return cases.map((item) => {
     const links: TicketLink[] = [];
     for (const target of item.evidence_for) {
       links.push({
         kind: "evidence-for",
-        key: ticketKey(adapter, target),
-        note: `${ticketKey(adapter, item.index)} is evidence for ${ticketKey(adapter, target)}`,
+        key: ticketKey(adapter, target, liveKeys),
+        note: `${ticketKey(adapter, item.index, liveKeys)} is evidence for ${ticketKey(adapter, target, liveKeys)}`,
       });
     }
     for (const source of item.evidence_from) {
       const src = byIndex.get(source);
       links.push({
         kind: "evidence-from",
-        key: ticketKey(adapter, source),
+        key: ticketKey(adapter, source, liveKeys),
         note: src
-          ? `Linked from closed ${ticketKey(adapter, source)}`
-          : `Has evidence from ${ticketKey(adapter, source)}`,
+          ? `Linked from closed ${ticketKey(adapter, source, liveKeys)}`
+          : `Has evidence from ${ticketKey(adapter, source, liveKeys)}`,
       });
     }
     const comments = item.comments.map((entry) => ({
@@ -183,7 +219,9 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
     return {
       adapter,
       system: SYSTEM[adapter] || adapter,
-      key: ticketKey(adapter, item.index),
+      key: ticketKey(adapter, item.index, liveKeys),
+      caseId: deskCaseId(adapter, item.index),
+      caseUrl: deskCaseUrl(adapter, item.index),
       summary: item.summary,
       status: nativeStatus(adapter, item),
       priority: nativePriority(adapter, item),
@@ -193,7 +231,7 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
       description: item.description,
       comments,
       open: item.open,
-      fields: fieldsFor(adapter, item),
+      fields: fieldsFor(adapter, item, options?.projectKey),
       links,
       hasImage: Boolean(item.image_name),
       hasLog: Boolean(item.log_text),

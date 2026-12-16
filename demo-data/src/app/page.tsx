@@ -244,7 +244,8 @@ export default function Page() {
         Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
         comments, CRM, support engineer, work log, and attachments. Create, seed, reset, and live
         Jira need sign-in. Open{" "}
-        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>. Never
+        <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
+        (same window). Labeled <strong>meridian-demo</strong>. Never
         paste tokens in chat.
       </p>
       {signedIn ? (

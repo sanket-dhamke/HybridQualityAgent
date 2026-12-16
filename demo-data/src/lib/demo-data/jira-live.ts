@@ -33,7 +33,27 @@ function baseUrl(): string {
 }
 
 function projectKey(): string {
-  return liveCreds()?.projectKey || "MER";
+  return liveCreds()?.projectKey || "";
+}
+
+export function liveProjectKey(): string {
+  return projectKey();
+}
+
+function jiraErrorText(status: number, parsed: unknown, action: string): string {
+  const body = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  const messages = Array.isArray(body.errorMessages) ? body.errorMessages.map(String) : [];
+  const fieldErrors =
+    body.errors && typeof body.errors === "object"
+      ? Object.entries(body.errors as Record<string, unknown>).map(
+          ([field, value]) => `${field}: ${String(value)}`,
+        )
+      : [];
+  const detail = [...messages, ...fieldErrors]
+    .filter((item) => item && !/token|authorization|bearer|password|api[_-]?key/i.test(item))
+    .slice(0, 4)
+    .join("; ");
+  return `${action} HTTP ${status}${detail ? `: ${detail}` : ""}. Token not shown.`;
 }
 
 function issueType(): string {
@@ -161,7 +181,9 @@ export async function liveSearch(): Promise<DemoRecord[]> {
   await requireLiveAuth();
   const issues: DemoRecord[] = [];
   let nextPageToken: string | undefined;
-  const jql = `project = "${projectKey()}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`;
+  const key = projectKey();
+  if (!key) throw new Error("Connect Jira is missing a project key. Token not shown.");
+  const jql = `project = "${key}" AND labels = "${DEMO_LABEL}" ORDER BY created ASC`;
   for (let page = 0; page < 100; page += 1) {
     const payload: Record<string, unknown> = {
       jql,
@@ -205,7 +227,7 @@ export async function verifyLive(): Promise<{
   projects: string[];
   error?: string;
 }> {
-  const key = projectKey();
+  const key = projectKey() || "MER";
   const me = await liveRequest("GET", "/rest/api/3/myself");
   if (me.status >= 400) {
     return {
@@ -306,6 +328,8 @@ export async function liveEnsure(
   open: number;
   closed: number;
   keys: string[];
+  keysByIndex: Record<number, string>;
+  projectKey: string;
 }> {
   const existing = new Map<number, DemoRecord>();
   for (const row of await liveSearch()) {
@@ -317,7 +341,6 @@ export async function liveEnsure(
   let skipped = 0;
   let failed = 0;
   const errors: string[] = [];
-  const keys: string[] = [];
   const keyByIndex = new Map<number, string>();
   for (const [idx, row] of existing) {
     if (row.key) keyByIndex.set(idx, String(row.key));
@@ -329,27 +352,36 @@ export async function liveEnsure(
     }
     try {
       const key = await liveCreate(item);
-      keys.push(key);
       keyByIndex.set(item.index, key);
       created += 1;
     } catch (error) {
-      failed += 1;
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
   await liveLinkDependencies(cases, keyByIndex);
+  for (const item of cases) {
+    const key = keyByIndex.get(item.index);
+    if (key) continue;
+    failed += 1;
+    errors.push(`No Jira issue key for index ${item.index} in project ${projectKey() || "(none)"}.`);
+  }
+  const orderedKeys = cases
+    .map((item) => keyByIndex.get(item.index))
+    .filter((key): key is string => Boolean(key));
   const rows = (await liveSearch()).filter((row) => liveSourceOf(row) === source);
   const open = rows.filter((row) => isOpen(statusOf(row))).length;
   return {
     created,
     skipped,
     failed,
-    errors: errors.slice(0, 5),
+    errors: errors.slice(0, 8),
     mode: source === "jira" ? "jira-live" : `${source}-jira-live`,
     total: rows.length,
     open,
     closed: rows.length - open,
-    keys,
+    keys: orderedKeys,
+    keysByIndex: Object.fromEntries(keyByIndex),
+    projectKey: projectKey(),
   };
 }
 
@@ -375,6 +407,7 @@ async function liveLinkDependencies(
 }
 
 async function liveCreate(item: GeneratedCase): Promise<string> {
+  if (!projectKey()) throw new Error("Connect Jira is missing a project key. Token not shown.");
   const account = item.crm || item.account;
   const description = [
     item.description,
@@ -399,7 +432,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
     },
   };
   const { status, parsed } = await liveRequest("POST", "/rest/api/3/issue", { payload });
-  if (status >= 400) throw new Error(`Jira create HTTP ${status}. Token not shown.`);
+  if (status >= 400) throw new Error(jiraErrorText(status, parsed, "Jira create"));
   const key = String((parsed as { key?: string } | null)?.key || "");
   if (!key) throw new Error("Jira create returned no key. Token not shown.");
   const path = `/rest/api/3/issue/${encodeURIComponent(key)}`;
