@@ -47,13 +47,17 @@ const CASE_PREFIX: Record<string, string> = {
   zendesk: "ZD",
 };
 
-export function deskCaseId(adapter: string, index: number): string {
+export const NATIVE_TICKET_ID = /^[A-Z][A-Z0-9]{1,11}-\d{1,12}$/;
+
+export function deskCaseId(adapter: string, index: number, liveKey?: string): string {
+  const key = (liveKey || "").trim();
+  if (NATIVE_TICKET_ID.test(key)) return key;
   const prefix = CASE_PREFIX[adapter] || "JD";
   return `${prefix}-${String(index).padStart(4, "0")}`;
 }
 
-export function deskCaseUrl(adapter: string, index: number): string {
-  return `${DESK}cases/${deskCaseId(adapter, index)}`;
+export function deskCaseUrl(adapter: string, index: number, liveKey?: string): string {
+  return `${DESK}cases/${deskCaseId(adapter, index, liveKey)}`;
 }
 
 export type TicketRenderOptions = {
@@ -216,12 +220,13 @@ export function ticketsFromCases(
       body: entry.body,
     }));
     const account = item.crm || item.account;
+    const key = ticketKey(adapter, item.index, liveKeys);
     return {
       adapter,
       system: SYSTEM[adapter] || adapter,
-      key: ticketKey(adapter, item.index, liveKeys),
-      caseId: deskCaseId(adapter, item.index),
-      caseUrl: deskCaseUrl(adapter, item.index),
+      key,
+      caseId: deskCaseId(adapter, item.index, key),
+      caseUrl: deskCaseUrl(adapter, item.index, key),
       summary: item.summary,
       status: nativeStatus(adapter, item),
       priority: nativePriority(adapter, item),
