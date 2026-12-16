@@ -218,8 +218,10 @@ export async function runRequest(
       });
       const result = await ensureCases(batch.adapter, cases, false);
       const liveKeys = result.keysByIndex || {};
+      const liveIds = result.idsByIndex || {};
       const shapedTickets = ticketsFromCases(batch.adapter, cases, {
         liveKeys,
+        liveIds,
         projectKey: result.projectKey,
       });
       const preview =

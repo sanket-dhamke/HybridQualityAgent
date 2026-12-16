@@ -10,6 +10,7 @@ export type TicketPreview = {
   adapter: string;
   system: string;
   key: string;
+  jiraId?: string;
   caseId: string;
   caseUrl: string;
   summary: string;
@@ -49,19 +50,20 @@ const CASE_PREFIX: Record<string, string> = {
 
 export const NATIVE_TICKET_ID = /^[A-Z][A-Z0-9]{1,11}-\d{1,12}$/;
 
-export function deskCaseId(adapter: string, index: number, liveKey?: string): string {
-  const key = (liveKey || "").trim();
-  if (NATIVE_TICKET_ID.test(key)) return key;
+export function deskCaseId(adapter: string, index: number, jiraId?: string): string {
   const prefix = CASE_PREFIX[adapter] || "JD";
+  const numeric = String(jiraId || "").trim();
+  if (adapter === "jira" && /^\d{1,12}$/.test(numeric)) return `JD-${numeric}`;
   return `${prefix}-${String(index).padStart(4, "0")}`;
 }
 
-export function deskCaseUrl(adapter: string, index: number, liveKey?: string): string {
-  return `${DESK}cases/${deskCaseId(adapter, index, liveKey)}`;
+export function deskCaseUrl(adapter: string, index: number, jiraId?: string): string {
+  return `${DESK}cases/${deskCaseId(adapter, index, jiraId)}`;
 }
 
 export type TicketRenderOptions = {
   liveKeys?: Record<number, string>;
+  liveIds?: Record<number, string>;
   projectKey?: string;
 };
 
@@ -195,6 +197,7 @@ export function ticketsFromCases(
   options?: TicketRenderOptions,
 ): TicketPreview[] {
   const liveKeys = options?.liveKeys;
+  const liveIds = options?.liveIds;
   const byIndex = new Map(cases.map((item) => [item.index, item]));
   return cases.map((item) => {
     const links: TicketLink[] = [];
@@ -221,12 +224,14 @@ export function ticketsFromCases(
     }));
     const account = item.crm || item.account;
     const key = ticketKey(adapter, item.index, liveKeys);
+    const jiraId = liveIds?.[item.index];
     return {
       adapter,
       system: SYSTEM[adapter] || adapter,
       key,
-      caseId: deskCaseId(adapter, item.index, key),
-      caseUrl: deskCaseUrl(adapter, item.index, key),
+      jiraId,
+      caseId: deskCaseId(adapter, item.index, jiraId),
+      caseUrl: deskCaseUrl(adapter, item.index, jiraId),
       summary: item.summary,
       status: nativeStatus(adapter, item),
       priority: nativePriority(adapter, item),
