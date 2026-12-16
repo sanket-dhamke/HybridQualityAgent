@@ -15,9 +15,9 @@ export default function OverlayPage() {
       <p className="lede">
         Stay in this window and open{" "}
         <a href={MERIDIAN}>meridian-4b89.apps.grok.bot/cases</a>
-        {" "}or a case such as{" "}
-        <a href={`${MERIDIAN}/JD-0001`}>/cases/JD-0001</a>. Dummy tickets are GaussIQ cases
-        there, not a new tab.
+        {" "}as a desk id with the Jira key attached, such as{" "}
+        <a href={`${MERIDIAN}/JD-1280`}>/cases/JD-1280</a>
+        {" "}· SCRUM-34. Dummy tickets are GaussIQ cases there, not a new tab.
       </p>
     </main>
   );

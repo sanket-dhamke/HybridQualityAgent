@@ -284,7 +284,10 @@ export function ticketsToDeskCases(
   return tickets.map((ticket, index) => {
     const n = index + 1;
     const severity = severityFor(ticket.priority);
-    const id = deskCaseId(ticket.adapter, n);
+    const id =
+      ticket.caseId && /^[A-Z][A-Z0-9]{1,11}-\d{1,12}$/.test(ticket.caseId)
+        ? ticket.caseId
+        : deskCaseId(ticket.adapter, n, ticket.jiraId);
     const dna = HELIOS_DNA[(n - 1) % HELIOS_DNA.length];
     const customer = CUSTOMERS[(n - 1) % CUSTOMERS.length];
     const queue = severity === "S1" ? "Engineering" : dna.queue;

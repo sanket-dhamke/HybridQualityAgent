@@ -329,6 +329,7 @@ export async function liveEnsure(
   closed: number;
   keys: string[];
   keysByIndex: Record<number, string>;
+  idsByIndex: Record<number, string>;
   projectKey: string;
 }> {
   const existing = new Map<number, DemoRecord>();
@@ -342,8 +343,10 @@ export async function liveEnsure(
   let failed = 0;
   const errors: string[] = [];
   const keyByIndex = new Map<number, string>();
+  const idByIndex = new Map<number, string>();
   for (const [idx, row] of existing) {
     if (row.key) keyByIndex.set(idx, String(row.key));
+    if (row.id) idByIndex.set(idx, String(row.id));
   }
   for (const item of cases) {
     if (existing.has(item.index)) {
@@ -351,8 +354,9 @@ export async function liveEnsure(
       continue;
     }
     try {
-      const key = await liveCreate(item);
-      keyByIndex.set(item.index, key);
+      const createdIssue = await liveCreate(item);
+      keyByIndex.set(item.index, createdIssue.key);
+      if (createdIssue.id) idByIndex.set(item.index, createdIssue.id);
       created += 1;
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
@@ -381,6 +385,7 @@ export async function liveEnsure(
     closed: rows.length - open,
     keys: orderedKeys,
     keysByIndex: Object.fromEntries(keyByIndex),
+    idsByIndex: Object.fromEntries(idByIndex),
     projectKey: projectKey(),
   };
 }
@@ -406,7 +411,7 @@ async function liveLinkDependencies(
   }
 }
 
-async function liveCreate(item: GeneratedCase): Promise<string> {
+async function liveCreate(item: GeneratedCase): Promise<{ key: string; id: string }> {
   if (!projectKey()) throw new Error("Connect Jira is missing a project key. Token not shown.");
   const account = item.crm || item.account;
   const description = [
@@ -434,6 +439,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
   const { status, parsed } = await liveRequest("POST", "/rest/api/3/issue", { payload });
   if (status >= 400) throw new Error(jiraErrorText(status, parsed, "Jira create"));
   const key = String((parsed as { key?: string } | null)?.key || "");
+  const id = String((parsed as { id?: string } | null)?.id || "");
   if (!key) throw new Error("Jira create returned no key. Token not shown.");
   const path = `/rest/api/3/issue/${encodeURIComponent(key)}`;
   for (const comment of item.comments) {
@@ -448,7 +454,7 @@ async function liveCreate(item: GeneratedCase): Promise<string> {
     await liveAttach(key, item.image_name, item.image_png);
   }
   if (!item.open) await liveClose(key);
-  return key;
+  return { key, id };
 }
 
 async function liveClose(key: string): Promise<void> {

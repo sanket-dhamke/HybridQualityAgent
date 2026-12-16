@@ -19,6 +19,7 @@ export type AdapterResult = {
   errors?: string[];
   keys?: string[];
   keysByIndex?: Record<number, string>;
+  idsByIndex?: Record<number, string>;
   projectKey?: string;
 };
 
