@@ -9,6 +9,15 @@ language model per ticket.**
 ## Exact chat lines
 
 ```
+Reset the meridian env
+Load Jira simple 10 with ten engineers
+Load Jira complex 10 with comments, telemetry, and CRM
+Load Jira and Salesforce ingestion with ten engineers
+```
+
+Those map to the same create/reset/seed router (skip existing labeled meridian-demo). Older lines still work:
+
+```
 create 100 Jira-like cases
 create 20 cases with comments, log, CRM, image
 reset Meridian demo
