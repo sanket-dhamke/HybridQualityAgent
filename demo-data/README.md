@@ -32,8 +32,8 @@ Open http://127.0.0.1:4010
 On this VM, fixtures persist in local PGlite (`.pglite/`). The published app uses
 the platform Postgres database so Salesforce/SAP fixtures survive restarts.
 
-Sign in as `admin` / `admin` (or `ADMIN_PASSWORD` if bound) before create, seed,
-reset, or Connect Jira. Public anonymous chat stays dummy disk fixtures and never
+Sign in as username `admin` with `ADMIN_PASSWORD` before create, seed,
+reset, or Connect Jira. There is no default password. Public anonymous chat stays dummy disk fixtures and never
 calls live Jira. After sign-in, Connect Jira with a site, email, and API token in
 the form (per visitor) — tokens are never stored in git and must never be pasted
 in chat. Jira site must be `https` on `atlassian.net`. Reset/seed only deletes

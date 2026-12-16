@@ -282,7 +282,7 @@ export default function Page() {
               Sign in
             </button>
             <p className={`saved${loginNote ? " fail" : ""}`}>
-              {loginNote || "Default sign-in is admin / admin."}
+              {loginNote || "Username is admin. Use the password saved for this app."}
             </p>
           </div>
         </form>

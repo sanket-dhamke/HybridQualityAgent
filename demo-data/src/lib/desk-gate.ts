@@ -2,15 +2,17 @@ import { timingSafeEqual } from "node:crypto";
 
 const DESK_USER = "admin";
 
-function expectedPassword(): string {
+function expectedPassword(): string | null {
   const fromEnv = process.env.ADMIN_PASSWORD?.trim();
-  return fromEnv ? fromEnv : "admin";
+  return fromEnv ? fromEnv : null;
 }
 
 export function checkDeskLogin(username: string, password: string): boolean {
+  const expected = expectedPassword();
+  if (!expected) return false;
   if (username !== DESK_USER) return false;
-  const expected = Buffer.from(expectedPassword());
+  const wanted = Buffer.from(expected);
   const given = Buffer.from(password);
-  if (expected.length !== given.length) return false;
-  return timingSafeEqual(expected, given);
+  if (wanted.length !== given.length) return false;
+  return timingSafeEqual(wanted, given);
 }
