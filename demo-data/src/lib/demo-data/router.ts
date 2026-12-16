@@ -1,20 +1,9 @@
+import { ERIC_DEMO_CHIPS, DEMO_DATA_CHIPS } from "./chips";
 import { LAB_NOTE } from "./engine";
 import { createCases, resetDemo, seedDemo, type ChatResult } from "./handlers";
 import { looksLikeDemoRequest, parseRequest } from "./parse";
 
-export const DEMO_DATA_CHIPS = [
-  "create 100 Jira-like cases",
-  "20 sap / jira / salesforce cases creation",
-  "100 jira cases with logs, crm, images, evidence for 30",
-  "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
-  "create 8 salesforce cases with comments, CRM",
-  "create 35 sap tickets",
-  "create 35 jira cases with P0",
-  "create 12 servicenow incidents",
-  "create 10 jira tickets with details and dependencies",
-  "reset Meridian demo",
-  "seed 50 cases then show open count",
-];
+export { ERIC_DEMO_CHIPS, DEMO_DATA_CHIPS };
 
 type Rule = {
   route: string;
@@ -29,10 +18,19 @@ const DEMO_DATA_RULES: Rule[] = [
     route: "demo_data_reset",
     source: "handler:demo_data_reset",
     handler: resetDemo,
-    any: ["reset meridian demo", "reset meridian", "wipe demo", "erase demo", "clear demo data"],
+    any: [
+      "reset meridian demo",
+      "reset meridian",
+      "reset the meridian env",
+      "reset meridian env",
+      "wipe demo",
+      "erase demo",
+      "clear demo data",
+    ],
     regex: [
-      /^(?:please )?(?:reset|wipe|erase|clear)\b.+\b(?:meridian|demo)\b/i,
+      /^(?:please )?(?:reset|wipe|erase|clear)\b.+\b(?:meridian|demo|env)\b/i,
       /\breset meridian\b/i,
+      /\breset the meridian env\b/i,
     ],
   },
   {
@@ -52,12 +50,24 @@ const DEMO_DATA_RULES: Rule[] = [
     route: "demo_data_create",
     source: "handler:demo_data_create",
     handler: createCases,
-    any: ["jira-like cases", "jira like cases", "create cases with comments", "create jira-like"],
+    any: [
+      "jira-like cases",
+      "jira like cases",
+      "create cases with comments",
+      "create jira-like",
+      "load jira simple 10",
+      "load jira complex 10",
+      "load jira and salesforce ingestion",
+      "ten engineers",
+    ],
     regex: [
       /\bcreate\s+\d+\s+(?:jira[- ]like\s+|salesforce\s+|sfdc\s+|sap\s+|servicenow\s+|zendesk\s+)?(?:cases?|tickets?|incidents?)\b/i,
       /\bcreate\s+\d+\s+.+\b(?:cases?|tickets?|incidents?)\b/i,
       /\bmake\s+\d+\s+(?:cases?|tickets?|incidents?)\b/i,
       /\bgenerate\s+\d+\s+(?:cases?|tickets?|incidents?)\b/i,
+      /\bload\s+jira\b/i,
+      /\bingestion\b/i,
+      /\b\d+\s+engineers?\b/i,
       /\d+\s+(?:sap|jira|salesforce|sfdc|servicenow|service\s*now|zendesk)/i,
       /\b(?:cases?|tickets?|incidents?)\s+creation\b/i,
     ],

@@ -30,10 +30,10 @@ export type ParsedRequest = {
 };
 
 const RESET =
-  /^(?:please )?(?:reset|wipe|erase|clear|delete)\b.+\b(?:meridian|demo)\b|\breset meridian\b/i;
+  /^(?:please )?(?:reset|wipe|erase|clear|delete)\b.+\b(?:meridian|demo|env)\b|\breset meridian\b|\breset the meridian env\b/i;
 const SEED = /\b(?:re)?seed\b/i;
 const CREATE =
-  /\b(?:create|make|generate|add)\s+\d+\s+(?:jira[- ]like\s+)?(?:cases?|tickets?)\b|\bjira[- ]like\b/i;
+  /\b(?:create|make|generate|add|load|ingest)\s+\d+\s+(?:jira[- ]like\s+)?(?:cases?|tickets?)\b|\bjira[- ]like\b|\bload\s+jira\b|\bingestion\b|\bten engineers\b|\b\d+\s+engineers?\b/i;
 const LOG = /\blogs?\b/i;
 const IMAGE = /\b(?:images?|screenshots?|attachments?|photos?|png)\b/i;
 const EVIDENCE = /evid(?:en|an)[a-z]*/i;
@@ -103,14 +103,19 @@ function adaptersIn(text: string): AdapterName[] {
 
 function extrasOf(blob: string): string[] {
   const extras: string[] = [];
-  if (blob.includes("comment") || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) {
-    extras.push("comments");
-  }
-  if (LOG.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) extras.push("log");
-  if (/\bcrm\b/.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) extras.push("crm");
-  if (IMAGE.test(blob) || EVIDENCE.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) {
-    extras.push("image");
-  }
+  const rich =
+    blob.includes("comment") ||
+    /\bdetails?\b/.test(blob) ||
+    /\bdependenc/.test(blob) ||
+    /\bengineers?\b/.test(blob) ||
+    /\bskills?\b/.test(blob) ||
+    /\bingest/.test(blob) ||
+    /\btelemetry\b/.test(blob) ||
+    /\bcomplex\b/.test(blob);
+  if (rich) extras.push("comments");
+  if (LOG.test(blob) || rich) extras.push("log");
+  if (/\bcrm\b/.test(blob) || rich) extras.push("crm");
+  if (IMAGE.test(blob) || EVIDENCE.test(blob) || rich) extras.push("image");
   if (EVIDENCE.test(blob) || /\bdependenc/.test(blob) || /\blinked\b/.test(blob)) extras.push("evidence");
   return extras;
 }
@@ -280,7 +285,7 @@ export function parseRequest(question: string): ParsedRequest {
     if (
       intent === "seed" ||
       CREATE.test(blob) ||
-      /\b(?:create|make|generate|add|cases?|tickets?|incidents?)\b/.test(blob) ||
+      /\b(?:create|make|generate|add|load|ingest|ingestion|cases?|tickets?|incidents?|engineers?)\b/.test(blob) ||
       number
     ) {
       for (const adapter of adapters) {
@@ -332,6 +337,6 @@ export function looksLikeDemoRequest(question: string): boolean {
   return Boolean(
     CREATE.test(blob) ||
       adaptersIn(blob).length ||
-      /\b(?:create|make|generate|add|cases?|tickets?|incidents?|seed)\b/.test(blob),
+      /\b(?:create|make|generate|add|load|ingest|ingestion|cases?|tickets?|incidents?|seed|engineers?)\b/.test(blob),
   );
 }

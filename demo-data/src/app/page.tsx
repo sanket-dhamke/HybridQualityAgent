@@ -1,22 +1,11 @@
 "use client";
 
 import { TicketBoard } from "@/components/TicketBoard";
+import { DEMO_DATA_CHIPS, ERIC_DEMO_CHIPS } from "@/lib/demo-data/chips";
 import type { TicketPreview } from "@/lib/demo-data/preview";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-const CHIPS = [
-  "create 100 Jira-like cases",
-  "20 sap / jira / salesforce cases creation",
-  "100 jira cases with logs, crm, images, evidence for 30",
-  "create 30 sap open, 20 sap closed, 5 closed evidence for 9 open",
-  "create 8 salesforce cases with comments, CRM",
-  "create 35 sap tickets",
-  "create 35 jira cases with P0",
-  "create 12 servicenow incidents",
-  "create 10 jira tickets with details and dependencies",
-  "reset Meridian demo",
-  "seed 50 cases then show open count",
-];
+const CHIPS = DEMO_DATA_CHIPS;
 
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
 const GREETING =
@@ -242,8 +231,8 @@ export default function Page() {
       <h1>Meridian labeled cases</h1>
       <p className="lede">
         Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
-        comments, CRM, support engineer, work log, and attachments. Create, seed, reset, and live
-        Jira need sign-in. Open{" "}
+        comments, CRM, support engineer, work log, and attachments. Sign in, then use the Eric
+        chips: reset the env, then load Jira / Salesforce. Open{" "}
         <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
         (same window). Labeled <strong>meridian-demo</strong>. Never
         paste tokens in chat.
@@ -348,9 +337,9 @@ export default function Page() {
       </form>
       ) : null}
       <p className="hint">
-        Try <code>create 10 jira tickets with details and dependencies</code>,{" "}
-        <code>create 8 salesforce cases with comments, CRM</code>, or{" "}
-        <code>create 30 sap open, 20 sap closed, 5 closed evidence for 9 open</code>.
+        Before a client demo: <code>{ERIC_DEMO_CHIPS[0]}</code>, then{" "}
+        <code>{ERIC_DEMO_CHIPS[3]}</code>. Same prompt again skips tickets that already
+        exist. Templates only — no model per ticket. Sign in first.
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (
@@ -425,7 +414,7 @@ export default function Page() {
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="reset Meridian demo"
+          placeholder="Reset the meridian env"
           rows={2}
           disabled={busy}
         />
