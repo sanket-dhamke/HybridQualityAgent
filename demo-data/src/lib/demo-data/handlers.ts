@@ -101,9 +101,17 @@ export function formatResult(
   if (intent === "reset") {
     lines.push("scope: labeled meridian-demo records only (dummy tickets in this browser).");
   } else if (live) {
+    const project = result.projectKey ? ` in project ${result.projectKey}` : "";
+    const keyList = (result.keys || []).join(", ");
     lines.push(
-      "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site " +
-        "(comments, work log, screenshot, Relates links). Token not shown.",
+      "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site" +
+        `${project} (comments, work log, screenshot, Relates links). Token not shown.`,
+    );
+    lines.push(keyList ? `jira keys: ${keyList}` : "jira keys: none — create did not return issue keys.");
+  } else if (mode.includes("jira-live")) {
+    const project = result.projectKey ? ` project ${result.projectKey}` : "";
+    lines.push(
+      `adapter: live Jira did not create issue keys${project}. PASS is not claimed. Token not shown.`,
     );
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
@@ -175,6 +183,7 @@ export function formatResult(
     extras,
     live_jira: live,
     keys: result.keys || [],
+    project: result.projectKey || "",
     fraction,
     llm_per_ticket: false,
   };

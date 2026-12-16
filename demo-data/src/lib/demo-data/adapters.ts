@@ -18,6 +18,8 @@ export type AdapterResult = {
   closed: number;
   errors?: string[];
   keys?: string[];
+  keysByIndex?: Record<number, string>;
+  projectKey?: string;
 };
 
 export type ResetResult = {
