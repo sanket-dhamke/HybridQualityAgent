@@ -32,10 +32,12 @@ Open http://127.0.0.1:4010
 On this VM, fixtures persist in local PGlite (`.pglite/`). The published app uses
 the platform Postgres database so Salesforce/SAP fixtures survive restarts.
 
-Create / reset / seed against live Jira uses the Atlassian email and API token
-entered in the chat form. Tokens are never stored in git. Jira site must be
-`https` on `atlassian.net`. Reset/seed only deletes issues labeled `meridian-demo`
-in the project key you set.
+Sign in as `admin` / `admin` (or `ADMIN_PASSWORD` if bound) before create, seed,
+reset, or Connect Jira. Public anonymous chat stays dummy disk fixtures and never
+calls live Jira. After sign-in, Connect Jira with a site, email, and API token in
+the form (per visitor) — tokens are never stored in git and must never be pasted
+in chat. Jira site must be `https` on `atlassian.net`. Reset/seed only deletes
+issues labeled `meridian-demo` in the project key you set.
 
 ## Live Jira vs fixture
 
@@ -43,8 +45,8 @@ Same contract as `agent/demo_data/`:
 
 | Mode | When | What happens |
 | --- | --- | --- |
-| Live Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, and the Jira API token env var | Create/delete issues labeled `meridian-demo` only |
-| Jira-like fixture | any of those unset | Labeled records in the app database |
-| Salesforce / SAP / ServiceNow / Zendesk | chat names them, live Jira saved | Opened as labeled Jira issues in that project (`[SAP] …`). Disk fixtures only when no token |
+| Live Jira | signed in, then Connect Jira (or bound secrets after sign-in) | Create/delete issues labeled `meridian-demo` only |
+| Jira-like fixture | signed in, Jira not connected | Labeled records in the app database |
+| Salesforce / SAP / ServiceNow / Zendesk | signed-in chat names them | Dummy native tickets (disk fixtures). Not a GaussIQ clone |
 
-Tokens never go in git.
+Tokens never go in git. Never paste an API token in chat.

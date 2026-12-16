@@ -1,8 +1,10 @@
 import { allowSameOriginWrite } from "@/lib/csrf";
+import { requestIsSignedIn } from "@/lib/desk-session";
 import { runWithJiraCreds, verifyLive } from "@/lib/demo-data/jira-live";
 import {
   clearVisitorJira,
-  loadVisitorJira,
+  envJira,
+  loadVisitorJiraRow,
   parseJiraInput,
   publicJiraStatus,
   saveVisitorJira,
@@ -11,10 +13,18 @@ import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visito
 
 export const dynamic = "force-dynamic";
 
+function deny(visitor: ReturnType<typeof visitorFromRequest>) {
+  return jsonForVisitor(visitor, { error: "Sign in to connect Jira." }, { status: 401 });
+}
+
 export async function GET(request: Request) {
   const visitor = visitorFromRequest(request);
-  const creds = await runWithVisitor(visitor.id, () => loadVisitorJira());
-  return jsonForVisitor(visitor, publicJiraStatus(creds));
+  if (!(await requestIsSignedIn(request))) return deny(visitor);
+  const creds = await runWithVisitor(visitor.id, () => loadVisitorJiraRow());
+  return jsonForVisitor(visitor, {
+    ...publicJiraStatus(creds),
+    bound: Boolean(envJira()),
+  });
 }
 
 export async function DELETE(request: Request) {
@@ -22,8 +32,9 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "Cross-site writes are blocked." }, { status: 403 });
   }
   const visitor = visitorFromRequest(request);
+  if (!(await requestIsSignedIn(request))) return deny(visitor);
   await runWithVisitor(visitor.id, () => clearVisitorJira());
-  return jsonForVisitor(visitor, publicJiraStatus(null));
+  return jsonForVisitor(visitor, { ...publicJiraStatus(null), bound: Boolean(envJira()) });
 }
 
 export async function POST(request: Request) {
@@ -31,6 +42,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Cross-site writes are blocked." }, { status: 403 });
   }
   const visitor = visitorFromRequest(request);
+  if (!(await requestIsSignedIn(request))) return deny(visitor);
   let body: unknown;
   try {
     body = await request.json();
@@ -54,6 +66,7 @@ export async function POST(request: Request) {
       await saveVisitorJira(parsed);
       return {
         ...publicJiraStatus(parsed),
+        bound: Boolean(envJira()),
         account: verify.account,
         labeled: verify.labeled,
       };

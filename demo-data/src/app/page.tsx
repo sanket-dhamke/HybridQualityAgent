@@ -19,6 +19,9 @@ const CHIPS = [
 ];
 
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
+const GREETING =
+  "Public chat is dummy fixtures only. Sign in as admin to create, seed, or reset tickets, and to Connect Jira for live meridian-demo issues.\n" +
+  "Salesforce, SAP, ServiceNow, and Zendesk stay dummy native tickets. Never paste an API token in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
 
 type ChatResult = {
   question: string;
@@ -51,6 +54,7 @@ type JiraStatus = {
   site: string;
   email: string;
   projectKey: string;
+  bound?: boolean;
   account?: string;
   error?: string;
 };
@@ -59,6 +63,10 @@ export default function Page() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [jiraBusy, setJiraBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginNote, setLoginNote] = useState("");
+  const [loginForm, setLoginForm] = useState({ username: "admin", password: "" });
   const [jira, setJira] = useState<JiraStatus>({
     configured: false,
     site: "",
@@ -73,19 +81,21 @@ export default function Page() {
   });
   const [jiraNote, setJiraNote] = useState("");
   const transcriptRef = useRef<HTMLDivElement>(null);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "agent",
-      text:
-        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Each one is drawn in that system’s layout with its logo, comments, CRM, support engineer, work log, screenshot, and linked evidence.\n" +
-        "Save a Jira site, email, and API token below, then say “create 10 jira tickets with details and dependencies” to open real meridian-demo issues on your Atlassian site. Salesforce/SAP/ServiceNow/Zendesk stay dummy native tickets. Personal Meridian lab — not affiliated with GaussIQ.",
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([{ role: "agent", text: GREETING }]);
 
   useEffect(() => {
+    void fetch("/api/session", { cache: "no-store" })
+      .then((response) => response.json() as Promise<{ signedIn?: boolean }>)
+      .then((payload) => setSignedIn(Boolean(payload.signedIn)))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
     void fetch("/api/jira-creds", { cache: "no-store" })
       .then((response) => response.json() as Promise<JiraStatus>)
       .then((status) => {
+        if (!status || status.error) return;
         setJira(status);
         setJiraForm((current) => ({
           ...current,
@@ -95,7 +105,7 @@ export default function Page() {
         }));
       })
       .catch(() => undefined);
-  }, []);
+  }, [signedIn]);
 
   useEffect(() => {
     const el = transcriptRef.current;
@@ -179,6 +189,42 @@ export default function Page() {
     }
   }
 
+  async function signIn(event: FormEvent) {
+    event.preventDefault();
+    setLoginBusy(true);
+    setLoginNote("");
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(loginForm),
+      });
+      const payload = (await response.json()) as { error?: string; signedIn?: boolean };
+      if (!response.ok) {
+        setLoginNote(payload.error || "Sign-in did not match.");
+        return;
+      }
+      setSignedIn(true);
+      setLoginForm((current) => ({ ...current, password: "" }));
+    } catch {
+      setLoginNote("Could not reach sign-in.");
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setLoginBusy(true);
+    try {
+      await fetch("/api/logout", { method: "POST" });
+    } finally {
+      setSignedIn(false);
+      setJira({ configured: false, site: "", email: "", projectKey: "MER" });
+      setMessages([{ role: "agent", text: GREETING }]);
+      setLoginBusy(false);
+    }
+  }
+
   async function clearJira() {
     setJiraBusy(true);
     setJiraNote("");
@@ -197,10 +243,52 @@ export default function Page() {
       <h1>Meridian labeled cases</h1>
       <p className="lede">
         Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
-        comments, CRM, support engineer, work log, and attachments. Jira can be dummy or live.
-        Open{" "}
-        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>.
+        comments, CRM, support engineer, work log, and attachments. Create, seed, reset, and live
+        Jira need sign-in. Open{" "}
+        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>. Never
+        paste tokens in chat.
       </p>
+      {signedIn ? (
+        <p className="hint">
+          Signed in.{" "}
+          <button type="button" className="chip" disabled={loginBusy} onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      ) : (
+        <form className="creds" onSubmit={(event) => void signIn(event)}>
+          <label>
+            Username
+            <input
+              value={loginForm.username}
+              onChange={(event) =>
+                setLoginForm((current) => ({ ...current, username: event.target.value }))
+              }
+              autoComplete="username"
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={loginForm.password}
+              onChange={(event) =>
+                setLoginForm((current) => ({ ...current, password: event.target.value }))
+              }
+              autoComplete="current-password"
+            />
+          </label>
+          <div className="creds-actions">
+            <button type="submit" disabled={loginBusy}>
+              Sign in
+            </button>
+            <p className={`saved${loginNote ? " fail" : ""}`}>
+              {loginNote || "Default sign-in is admin / admin."}
+            </p>
+          </div>
+        </form>
+      )}
+      {signedIn ? (
       <form className="creds" onSubmit={(event) => void saveJira(event)}>
         <label>
           Jira site
@@ -243,7 +331,7 @@ export default function Page() {
         </label>
         <div className="creds-actions">
           <button type="submit" disabled={jiraBusy}>
-            Save Jira
+            Connect Jira
           </button>
           {jira.configured ? (
             <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
@@ -253,11 +341,14 @@ export default function Page() {
           <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
             {jira.configured
               ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
-              : "Dummy Jira until you save a token."}
+              : jira.bound
+                ? "Bound Jira secrets are available after sign-in. Or connect a site here."
+                : "Dummy Jira until you connect a site, email, and token here."}
             {jiraNote ? ` ${jiraNote}` : ""}
           </p>
         </div>
       </form>
+      ) : null}
       <p className="hint">
         Try <code>create 10 jira tickets with details and dependencies</code>,{" "}
         <code>create 8 salesforce cases with comments, CRM</code>, or{" "}
@@ -265,7 +356,13 @@ export default function Page() {
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (
-          <button key={chip} className="chip" type="button" disabled={busy} onClick={() => void send(chip)}>
+          <button
+            key={chip}
+            className="chip"
+            type="button"
+            disabled={busy || !signedIn}
+            onClick={() => void send(chip)}
+          >
             {chip}
           </button>
         ))}

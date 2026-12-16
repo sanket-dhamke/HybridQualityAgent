@@ -83,10 +83,18 @@ function matchRule(question: string): Rule | null {
   return null;
 }
 
+export function demoRequestMutates(question: string): boolean {
+  const text = (question || "").trim();
+  if (!text) return false;
+  if (matchRule(text)) return true;
+  return looksLikeDemoRequest(text);
+}
+
 export function fallback(question: string): ChatResult {
   const lines = [
-    "This is the Meridian demo-data agent. It creates, seeds, or resets " +
+    "This is the Meridian demo-data agent. Signed-in users create, seed, or reset " +
       "labeled demo tickets for Jira, Salesforce, SAP, ServiceNow, and Zendesk. " +
+      "Public chat stays dummy fixtures only and never calls live Jira. " +
       "Ask in any wording. It does not run UI catalog steps or Playwright.",
     "",
     "Examples:",

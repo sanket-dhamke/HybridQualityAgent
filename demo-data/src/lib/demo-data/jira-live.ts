@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { GeneratedCase } from "./factory";
 import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
-import { envJira, type VisitorJira } from "./jira-session";
+import type { VisitorJira } from "./jira-session";
 import type { DemoRecord } from "./store";
 
 const TIMEOUT_MS = 20_000;
@@ -13,7 +13,7 @@ export function runWithJiraCreds<T>(creds: VisitorJira | null, fn: () => Promise
 }
 
 function liveCreds(): VisitorJira | null {
-  return credsAls.getStore() || envJira();
+  return credsAls.getStore() || null;
 }
 
 export function jiraLiveConfigured(): boolean {

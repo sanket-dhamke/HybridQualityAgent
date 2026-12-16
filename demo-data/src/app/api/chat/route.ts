@@ -1,7 +1,8 @@
 import { allowSameOriginWrite } from "@/lib/csrf";
+import { requestIsSignedIn } from "@/lib/desk-session";
 import { runWithJiraCreds } from "@/lib/demo-data/jira-live";
-import { loadVisitorJira } from "@/lib/demo-data/jira-session";
-import { route } from "@/lib/demo-data/router";
+import { loadJiraForLive } from "@/lib/demo-data/jira-session";
+import { demoRequestMutates, route } from "@/lib/demo-data/router";
 import { allowChatBurst } from "@/lib/rate-limit";
 import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visitor";
 
@@ -35,8 +36,16 @@ export async function POST(request: Request) {
   if (question.length > MAX_QUESTION) {
     return jsonForVisitor(visitor, { error: "Question is too long." }, { status: 400 });
   }
+  const signedIn = await requestIsSignedIn(request);
+  if (demoRequestMutates(question) && !signedIn) {
+    return jsonForVisitor(
+      visitor,
+      { error: "Sign in to create, seed, or reset tickets. Public chat stays dummy fixtures only." },
+      { status: 401 },
+    );
+  }
   const result = await runWithVisitor(visitor.id, async () => {
-    const creds = await loadVisitorJira();
+    const creds = signedIn ? await loadJiraForLive() : null;
     return runWithJiraCreds(creds, () => route(question));
   });
   return jsonForVisitor(visitor, result);

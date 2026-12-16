@@ -42,14 +42,15 @@ export function visitorCookieHeader(id: string): string {
 export function jsonForVisitor(
   visitor: Visitor,
   body: unknown,
-  init?: { status?: number },
+  init?: { status?: number; cookies?: string[] },
 ): Response {
   const headers = new Headers({ "cache-control": "private, no-store" });
   if (visitor.isNew) headers.append("Set-Cookie", visitorCookieHeader(visitor.id));
+  for (const cookie of init?.cookies || []) headers.append("Set-Cookie", cookie);
   return Response.json(body, { status: init?.status ?? 200, headers });
 }
 
-function cookieValue(header: string, name: string): string {
+export function cookieValue(header: string, name: string): string {
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
     if (key === name) return rest.join("=").trim();

@@ -53,20 +53,24 @@ export function parseJiraInput(body: {
   return { site, email, token, projectKey };
 }
 
-export async function loadVisitorJira(): Promise<VisitorJira | null> {
+export async function loadVisitorJiraRow(): Promise<VisitorJira | null> {
   const visitorId = requireVisitorId();
   const rows = await sql<{ site: string; email: string; token: string; project_key: string }>(
     "select site, email, token, project_key from visitor_jira where visitor_id = $1",
     [visitorId],
   );
   const row = rows[0];
-  if (!row) return envJira();
+  if (!row) return null;
   return {
     site: row.site,
     email: row.email,
     token: row.token,
     projectKey: row.project_key || "MER",
   };
+}
+
+export async function loadJiraForLive(): Promise<VisitorJira | null> {
+  return (await loadVisitorJiraRow()) || envJira();
 }
 
 export async function saveVisitorJira(creds: VisitorJira): Promise<void> {
