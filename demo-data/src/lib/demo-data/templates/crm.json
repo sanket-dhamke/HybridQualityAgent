@@ -6,7 +6,10 @@
       "region": "NA",
       "tier": "Gold",
       "account_number": "HN-1001",
-      "contract": "Dummy-2026-A"
+      "contract": "Dummy-2026-A",
+      "support_engineer": "Priya Nair",
+      "support_engineer_role": "Senior support engineer",
+      "support_group": "Retail platform support"
     },
     {
       "name": "Atlas Harbor",
@@ -14,7 +17,10 @@
       "region": "EU",
       "tier": "Silver",
       "account_number": "AH-2044",
-      "contract": "Dummy-2026-B"
+      "contract": "Dummy-2026-B",
+      "support_engineer": "Luis Ortega",
+      "support_engineer_role": "Support engineer",
+      "support_group": "Edge & gateway support"
     },
     {
       "name": "Northwind Labs",
@@ -22,7 +28,10 @@
       "region": "NA",
       "tier": "Gold",
       "account_number": "NL-3310",
-      "contract": "Dummy-2026-C"
+      "contract": "Dummy-2026-C",
+      "support_engineer": "Samir Iqbal",
+      "support_engineer_role": "Identity specialist",
+      "support_group": "Clinical workspace support"
     },
     {
       "name": "Cedar Transit",
@@ -30,7 +39,10 @@
       "region": "APAC",
       "tier": "Bronze",
       "account_number": "CT-1188",
-      "contract": "Dummy-2026-D"
+      "contract": "Dummy-2026-D",
+      "support_engineer": "Amira Hassan",
+      "support_engineer_role": "Commerce specialist",
+      "support_group": "Billing & usage support"
     }
   ]
 }

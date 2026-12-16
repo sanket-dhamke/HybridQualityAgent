@@ -1,23 +1,39 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { GeneratedCase } from "./factory";
 import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
+import { envJira, type VisitorJira } from "./jira-session";
 import type { DemoRecord } from "./store";
 
 const TIMEOUT_MS = 20_000;
+const credsAls = new AsyncLocalStorage<VisitorJira>();
 
-function token(): string {
-  return "";
+export function runWithJiraCreds<T>(creds: VisitorJira | null, fn: () => Promise<T>): Promise<T> {
+  if (!creds) return fn();
+  return credsAls.run(creds, fn);
+}
+
+function liveCreds(): VisitorJira | null {
+  return credsAls.getStore() || envJira();
 }
 
 export function jiraLiveConfigured(): boolean {
-  return false;
+  return liveCreds() != null;
+}
+
+function token(): string {
+  return liveCreds()?.token || "";
+}
+
+function email(): string {
+  return liveCreds()?.email || "";
 }
 
 function baseUrl(): string {
-  return "";
+  return liveCreds()?.site || "";
 }
 
 function projectKey(): string {
-  return "MER";
+  return liveCreds()?.projectKey || "MER";
 }
 
 function issueType(): string {
@@ -38,7 +54,7 @@ function adf(text: string) {
 }
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const raw = `:${token()}`;
+  const raw = `${email()}:${token()}`;
   const headers: Record<string, string> = {
     Authorization: `Basic ${Buffer.from(raw, "utf8").toString("base64")}`,
     Accept: "application/json",
@@ -302,19 +318,26 @@ export async function liveEnsure(
   let failed = 0;
   const errors: string[] = [];
   const keys: string[] = [];
+  const keyByIndex = new Map<number, string>();
+  for (const [idx, row] of existing) {
+    if (row.key) keyByIndex.set(idx, String(row.key));
+  }
   for (const item of cases) {
     if (existing.has(item.index)) {
       skipped += 1;
       continue;
     }
     try {
-      keys.push(await liveCreate(item));
+      const key = await liveCreate(item);
+      keys.push(key);
+      keyByIndex.set(item.index, key);
       created += 1;
     } catch (error) {
       failed += 1;
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
+  await liveLinkDependencies(cases, keyByIndex);
   const rows = (await liveSearch()).filter((row) => liveSourceOf(row) === source);
   const open = rows.filter((row) => isOpen(statusOf(row))).length;
   return {
@@ -330,12 +353,46 @@ export async function liveEnsure(
   };
 }
 
+async function liveLinkDependencies(
+  cases: GeneratedCase[],
+  keyByIndex: Map<number, string>,
+): Promise<void> {
+  for (const item of cases) {
+    const fromKey = keyByIndex.get(item.index);
+    if (!fromKey) continue;
+    for (const target of item.evidence_for) {
+      const toKey = keyByIndex.get(target);
+      if (!toKey) continue;
+      await liveRequest("POST", "/rest/api/3/issueLink", {
+        payload: {
+          type: { name: "Relates" },
+          inwardIssue: { key: fromKey },
+          outwardIssue: { key: toKey },
+        },
+      });
+    }
+  }
+}
+
 async function liveCreate(item: GeneratedCase): Promise<string> {
+  const account = item.crm || item.account;
+  const description = [
+    item.description,
+    `Account: ${account.name} (${account.account_number}) · ${account.industry} · ${account.region} · ${account.tier}`,
+    `Contract: ${account.contract}`,
+    account.support_engineer
+      ? `Support engineer: ${account.support_engineer} (${account.support_engineer_role}) · ${account.support_group}`
+      : "",
+    item.evidence_for.length ? `Depends on / evidence for indexes: ${item.evidence_for.join(", ")}` : "",
+    item.evidence_from.length ? `Has evidence from indexes: ${item.evidence_from.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const payload = {
     fields: {
       project: { key: projectKey() },
       summary: item.summary,
-      description: adf(item.description),
+      description: adf(description),
       issuetype: { name: issueType() },
       labels: [...item.labels],
       priority: { name: item.priority },

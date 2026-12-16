@@ -101,7 +101,10 @@ export function formatResult(
   if (intent === "reset") {
     lines.push("scope: labeled meridian-demo records only (dummy tickets in this browser).");
   } else if (live) {
-    lines.push("adapter: dummy tickets only. Live Jira is off for this hosted chat.");
+    lines.push(
+      "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site " +
+        "(comments, work log, screenshot, Relates links). Token not shown.",
+    );
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
   } else {

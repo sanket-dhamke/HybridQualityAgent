@@ -49,6 +49,81 @@ function Mark({ adapter }: { adapter: string }) {
   );
 }
 
+function TicketCard({ ticket }: { ticket: TicketPreview }) {
+  const keyLabel = ticket.adapter === "zendesk" ? `#${ticket.key}` : ticket.key;
+  return (
+    <article className={`tk-card tk-${ticket.adapter}`}>
+      <div className="tk-card-head">
+        <Mark adapter={ticket.adapter} />
+        <div>
+          <span className="tk-key">{keyLabel}</span>
+          <p className="tk-system-line">{ticket.system}</p>
+        </div>
+        <span className={`tk-status ${ticket.open ? "open" : "closed"}`}>{ticket.status}</span>
+      </div>
+      <h3>{ticket.summary}</h3>
+      <p className="tk-meta">
+        {ticket.priority} · {ticket.account} ({ticket.accountNumber}) · {ticket.tier}
+      </p>
+      <dl>
+        {ticket.fields.map((field) => (
+          <div key={field.label}>
+            <dt>{field.label}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="tk-block">
+        <h4>Description</h4>
+        <p className="tk-body">{ticket.description}</p>
+      </section>
+      <section className="tk-block">
+        <h4>CRM / organization</h4>
+        <p className="tk-body">
+          {ticket.account} · {ticket.industry} · {ticket.region} · {ticket.contract}
+        </p>
+        <p className="tk-body">
+          Support engineer: {ticket.engineer} ({ticket.engineerRole}) · {ticket.supportGroup}
+        </p>
+      </section>
+      {ticket.comments.length ? (
+        <section className="tk-block tk-comments">
+          <h4>Comments</h4>
+          {ticket.comments.map((comment, index) => (
+            <p key={`${comment.author}-${index}`}>
+              <strong>{comment.author}</strong> {comment.body}
+            </p>
+          ))}
+        </section>
+      ) : null}
+      {ticket.logText ? (
+        <section className="tk-block">
+          <h4>Work log</h4>
+          <pre className="tk-log">{ticket.logText}</pre>
+        </section>
+      ) : null}
+      {ticket.imageDataUrl ? (
+        <section className="tk-block">
+          <h4>Attachment</h4>
+          <img
+            className="tk-shot"
+            src={ticket.imageDataUrl}
+            alt={ticket.imageName || "Dummy screenshot"}
+          />
+          <p className="tk-flags">{ticket.imageName}</p>
+        </section>
+      ) : null}
+      {ticket.links.length ? (
+        <ul className="tk-links">
+          {ticket.links.map((link) => (
+            <li key={`${link.kind}-${link.key}`}>{link.note}</li>
+          ))}
+        </ul>
+      ) : null}
+    </article>
+  );
+}
+
 export function TicketBoard({ tickets, total }: { tickets: TicketPreview[]; total?: number }) {
   const [open, setOpen] = useState(false);
   const shown = open ? tickets : tickets.slice(0, 8);
@@ -72,52 +147,14 @@ export function TicketBoard({ tickets, total }: { tickets: TicketPreview[]; tota
             <Mark adapter={adapter} />
             <div>
               <p className="tk-system">{rows[0].system}</p>
-              <p className="tk-sub">Dummy tenant · {rows.length} in this view</p>
+              <p className="tk-sub">
+                Native {rows[0].system} layout · logo on every ticket · {rows.length} in this view
+              </p>
             </div>
           </header>
           <div className="tk-grid">
             {rows.map((ticket) => (
-              <article key={`${ticket.adapter}-${ticket.key}`} className={`tk-card tk-${ticket.adapter}`}>
-                <div className="tk-card-head">
-                  <Mark adapter={ticket.adapter} />
-                  <span className="tk-key">{ticket.adapter === "zendesk" ? `#${ticket.key}` : ticket.key}</span>
-                  <span className={`tk-status ${ticket.open ? "open" : "closed"}`}>{ticket.status}</span>
-                </div>
-                <h3>{ticket.summary}</h3>
-                <p className="tk-meta">
-                  {ticket.account} · {ticket.priority}
-                </p>
-                <dl>
-                  {ticket.fields.map((field) => (
-                    <div key={field.label}>
-                      <dt>{field.label}</dt>
-                      <dd>{field.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="tk-body">{ticket.description}</p>
-                {ticket.links.length ? (
-                  <ul className="tk-links">
-                    {ticket.links.map((link) => (
-                      <li key={`${link.kind}-${link.key}`}>{link.note}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {ticket.comments.length ? (
-                  <div className="tk-comments">
-                    {ticket.comments.map((comment, index) => (
-                      <p key={`${comment.author}-${index}`}>
-                        <strong>{comment.author}</strong> {comment.body}
-                      </p>
-                    ))}
-                  </div>
-                ) : null}
-                <p className="tk-flags">
-                  {ticket.hasLog ? "Work log attached" : null}
-                  {ticket.hasLog && ticket.hasImage ? " · " : null}
-                  {ticket.hasImage ? "Screenshot attached" : null}
-                </p>
-              </article>
+              <TicketCard key={`${ticket.adapter}-${ticket.key}`} ticket={ticket} />
             ))}
           </div>
         </section>

@@ -1,4 +1,6 @@
 import { allowSameOriginWrite } from "@/lib/csrf";
+import { runWithJiraCreds } from "@/lib/demo-data/jira-live";
+import { loadVisitorJira } from "@/lib/demo-data/jira-session";
 import { route } from "@/lib/demo-data/router";
 import { allowChatBurst } from "@/lib/rate-limit";
 import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visitor";
@@ -33,6 +35,9 @@ export async function POST(request: Request) {
   if (question.length > MAX_QUESTION) {
     return jsonForVisitor(visitor, { error: "Question is too long." }, { status: 400 });
   }
-  const result = await runWithVisitor(visitor.id, () => route(question));
+  const result = await runWithVisitor(visitor.id, async () => {
+    const creds = await loadVisitorJira();
+    return runWithJiraCreds(creds, () => route(question));
+  });
   return jsonForVisitor(visitor, result);
 }

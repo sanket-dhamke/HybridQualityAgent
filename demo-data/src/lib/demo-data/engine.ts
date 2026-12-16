@@ -204,17 +204,19 @@ export async function runRequest(
       if (!replace && shaped) {
         await resetLabeled(batch.adapter);
       }
-      const cases = generateCases(batchCount, batch.extras.length ? batch.extras : extras, {
+      const batchExtras = batch.extras.length ? batch.extras : extras;
+      const wantEvidence = batchExtras.includes("evidence");
+      const cases = generateCases(batchCount, batchExtras, {
         extrasCount: batch.extras_count,
         priority: batch.priority || spec.priority,
         openCount: batch.open_count || null,
         closedCount: batch.closed_count || null,
-        evidenceClosed: batch.evidence_closed,
-        evidenceOpen: batch.evidence_open,
+        evidenceClosed: batch.evidence_closed || (wantEvidence ? 2 : 0),
+        evidenceOpen: batch.evidence_open || (wantEvidence ? 3 : 0),
       });
       const result = await ensureCases(batch.adapter, cases, false);
       const shapedTickets = ticketsFromCases(batch.adapter, cases);
-      const take = Math.min(8, TICKET_PREVIEW_CAP - tickets.length);
+      const take = Math.min(12, TICKET_PREVIEW_CAP - tickets.length);
       if (take > 0) tickets.push(...shapedTickets.slice(0, take));
       overlayTickets.push(...shapedTickets.slice(0, 80 - overlayTickets.length));
       created += Number(result.created || 0);

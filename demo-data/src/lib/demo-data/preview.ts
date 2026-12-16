@@ -23,6 +23,17 @@ export type TicketPreview = {
   links: TicketLink[];
   hasImage: boolean;
   hasLog: boolean;
+  logText: string | null;
+  imageDataUrl: string | null;
+  imageName: string | null;
+  engineer: string;
+  engineerRole: string;
+  supportGroup: string;
+  industry: string;
+  region: string;
+  contract: string;
+  accountNumber: string;
+  tier: string;
 };
 
 const SYSTEM: Record<string, string> = {
@@ -88,8 +99,11 @@ function fieldsFor(adapter: string, item: GeneratedCase): TicketField[] {
       { label: "Origin", value: "Web" },
       { label: "Account", value: `${account.name} (${account.account_number})` },
       { label: "Contact", value: item.reporter },
-      { label: "Owner", value: item.assignee || "Unassigned" },
+      { label: "Case owner", value: item.assignee || account.support_engineer },
       { label: "Entitlement", value: account.contract },
+      { label: "Industry", value: account.industry },
+      { label: "Support engineer", value: `${account.support_engineer} · ${account.support_engineer_role}` },
+      { label: "Support group", value: account.support_group },
     ];
   }
   if (adapter === "sap") {
@@ -97,34 +111,46 @@ function fieldsFor(adapter: string, item: GeneratedCase): TicketField[] {
       { label: "Processing type", value: "SRRQ — Service Request" },
       { label: "Buyer party", value: `${account.name} / ${account.account_number}` },
       { label: "Reported by", value: item.reporter },
-      { label: "Processor", value: item.assignee || "Unassigned" },
+      { label: "Processor", value: item.assignee || account.support_engineer },
       { label: "Region", value: account.region },
+      { label: "Industry", value: account.industry },
+      { label: "Service employee", value: `${account.support_engineer} · ${account.support_engineer_role}` },
+      { label: "Service team", value: account.support_group },
+      { label: "Contract", value: account.contract },
     ];
   }
   if (adapter === "servicenow") {
     return [
-      { label: "Assignment group", value: "Platform support" },
+      { label: "Assignment group", value: account.support_group },
       { label: "Caller", value: item.reporter },
-      { label: "Assigned to", value: item.assignee || "Unassigned" },
+      { label: "Assigned to", value: item.assignee || account.support_engineer },
       { label: "Company", value: account.name },
       { label: "Category", value: "Software" },
+      { label: "Configuration item", value: account.industry },
+      { label: "Support engineer", value: `${account.support_engineer} · ${account.support_engineer_role}` },
+      { label: "Contract", value: account.contract },
     ];
   }
   if (adapter === "zendesk") {
     return [
       { label: "Channel", value: "Web" },
       { label: "Requester", value: item.reporter },
-      { label: "Assignee", value: item.assignee || "Unassigned" },
+      { label: "Assignee", value: item.assignee || account.support_engineer },
       { label: "Organization", value: account.name },
       { label: "Tags", value: item.labels.slice(0, 4).join(", ") },
+      { label: "Support engineer", value: `${account.support_engineer} · ${account.support_engineer_role}` },
+      { label: "Group", value: account.support_group },
     ];
   }
   return [
     { label: "Issue type", value: "Task" },
     { label: "Project", value: "MER · Meridian lab" },
     { label: "Reporter", value: item.reporter },
-    { label: "Assignee", value: item.assignee || "Unassigned" },
+    { label: "Assignee", value: item.assignee || account.support_engineer },
     { label: "Labels", value: item.labels.filter((label) => !label.startsWith("meridian-demo-idx")).slice(0, 6).join(", ") },
+    { label: "Account", value: `${account.name} (${account.account_number})` },
+    { label: "Support engineer", value: `${account.support_engineer} · ${account.support_engineer_role}` },
+    { label: "Support group", value: account.support_group },
   ];
 }
 
@@ -153,6 +179,7 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
       author: entry.author,
       body: entry.body,
     }));
+    const account = item.crm || item.account;
     return {
       adapter,
       system: SYSTEM[adapter] || adapter,
@@ -160,9 +187,9 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
       summary: item.summary,
       status: nativeStatus(adapter, item),
       priority: nativePriority(adapter, item),
-      assignee: item.assignee || "Unassigned",
+      assignee: item.assignee || account.support_engineer,
       reporter: item.reporter,
-      account: (item.crm || item.account).name,
+      account: account.name,
       description: item.description,
       comments,
       open: item.open,
@@ -170,6 +197,19 @@ export function ticketsFromCases(adapter: string, cases: GeneratedCase[]): Ticke
       links,
       hasImage: Boolean(item.image_name),
       hasLog: Boolean(item.log_text),
+      logText: item.log_text,
+      imageDataUrl: item.image_png
+        ? `data:image/png;base64,${item.image_png.toString("base64")}`
+        : null,
+      imageName: item.image_name,
+      engineer: account.support_engineer,
+      engineerRole: account.support_engineer_role,
+      supportGroup: account.support_group,
+      industry: account.industry,
+      region: account.region,
+      contract: account.contract,
+      accountNumber: account.account_number,
+      tier: account.tier,
     };
   });
 }

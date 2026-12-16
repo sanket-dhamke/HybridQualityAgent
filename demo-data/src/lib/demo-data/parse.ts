@@ -103,11 +103,15 @@ function adaptersIn(text: string): AdapterName[] {
 
 function extrasOf(blob: string): string[] {
   const extras: string[] = [];
-  if (blob.includes("comment")) extras.push("comments");
-  if (LOG.test(blob)) extras.push("log");
-  if (/\bcrm\b/.test(blob)) extras.push("crm");
-  if (IMAGE.test(blob) || EVIDENCE.test(blob)) extras.push("image");
-  if (EVIDENCE.test(blob)) extras.push("evidence");
+  if (blob.includes("comment") || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) {
+    extras.push("comments");
+  }
+  if (LOG.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) extras.push("log");
+  if (/\bcrm\b/.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) extras.push("crm");
+  if (IMAGE.test(blob) || EVIDENCE.test(blob) || /\bdetails?\b/.test(blob) || /\bdependenc/.test(blob)) {
+    extras.push("image");
+  }
+  if (EVIDENCE.test(blob) || /\bdependenc/.test(blob) || /\blinked\b/.test(blob)) extras.push("evidence");
   return extras;
 }
 

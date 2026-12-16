@@ -13,6 +13,7 @@ const CHIPS = [
   "create 35 sap tickets",
   "create 35 jira cases with P0",
   "create 12 servicenow incidents",
+  "create 10 jira tickets with details and dependencies",
   "reset Meridian demo",
   "seed 50 cases then show open count",
 ];
@@ -45,18 +46,56 @@ type Message = {
   error?: string;
 };
 
+type JiraStatus = {
+  configured: boolean;
+  site: string;
+  email: string;
+  projectKey: string;
+  account?: string;
+  error?: string;
+};
+
 export default function Page() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [jiraBusy, setJiraBusy] = useState(false);
+  const [jira, setJira] = useState<JiraStatus>({
+    configured: false,
+    site: "",
+    email: "",
+    projectKey: "MER",
+  });
+  const [jiraForm, setJiraForm] = useState({
+    site: "",
+    email: "",
+    token: "",
+    projectKey: "MER",
+  });
+  const [jiraNote, setJiraNote] = useState("");
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "agent",
       text:
-        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Each one is a dummy ticket with the GaussIQ case fields Meridian needs: request, account, telemetry, error code, SLA, comments, CRM, and work log.\n" +
-        "They belong on the Meridian desk as real cases, same window. No Atlassian email or API token. Personal Meridian lab — not affiliated with GaussIQ.",
+        "Ask for Jira, Salesforce, SAP, ServiceNow, or Zendesk tickets. Each one is drawn in that system’s layout with its logo, comments, CRM, support engineer, work log, screenshot, and linked evidence.\n" +
+        "Save a Jira site, email, and API token below, then say “create 10 jira tickets with details and dependencies” to open real meridian-demo issues on your Atlassian site. Salesforce/SAP/ServiceNow/Zendesk stay dummy native tickets. Personal Meridian lab — not affiliated with GaussIQ.",
     },
   ]);
+
+  useEffect(() => {
+    void fetch("/api/jira-creds", { cache: "no-store" })
+      .then((response) => response.json() as Promise<JiraStatus>)
+      .then((status) => {
+        setJira(status);
+        setJiraForm((current) => ({
+          ...current,
+          site: status.site || current.site,
+          email: status.email || current.email,
+          projectKey: status.projectKey || current.projectKey,
+        }));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const el = transcriptRef.current;
@@ -111,20 +150,117 @@ export default function Page() {
     void send(draft);
   }
 
+  async function saveJira(event: FormEvent) {
+    event.preventDefault();
+    setJiraBusy(true);
+    setJiraNote("");
+    try {
+      const response = await fetch("/api/jira-creds", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(jiraForm),
+      });
+      const payload = (await response.json()) as JiraStatus & { error?: string };
+      if (!response.ok) {
+        setJiraNote(payload.error || "Jira did not accept those credentials.");
+        return;
+      }
+      setJira(payload);
+      setJiraForm((current) => ({ ...current, token: "" }));
+      setJiraNote(
+        payload.account
+          ? `Saved. ${payload.account} on ${payload.projectKey}.`
+          : "Saved. Token not shown.",
+      );
+    } catch {
+      setJiraNote("Could not reach the credential service.");
+    } finally {
+      setJiraBusy(false);
+    }
+  }
+
+  async function clearJira() {
+    setJiraBusy(true);
+    setJiraNote("");
+    try {
+      await fetch("/api/jira-creds", { method: "DELETE" });
+      setJira({ configured: false, site: "", email: "", projectKey: "MER" });
+      setJiraNote("Live Jira cleared. Dummy tickets still work.");
+    } finally {
+      setJiraBusy(false);
+    }
+  }
+
   return (
     <main className="shell">
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Create dummy Jira, Salesforce, SAP, ServiceNow, and Zendesk tickets here. Stay in this
-        window. They belong on the Meridian desk as GaussIQ cases (SLA, recommended path, account,
-        telemetry) with that system’s logo — not a new tab, and not a sample Helios case. Open{" "}
-        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>. No live
-        Jira, Salesforce, or SAP accounts.
+        Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
+        comments, CRM, support engineer, work log, and attachments. Jira can be dummy or live.
+        Open{" "}
+        <a href={`${MERIDIAN}cases`}>the desk</a>. Labeled <strong>meridian-demo</strong>.
       </p>
+      <form className="creds" onSubmit={(event) => void saveJira(event)}>
+        <label>
+          Jira site
+          <input
+            value={jiraForm.site}
+            onChange={(event) => setJiraForm((current) => ({ ...current, site: event.target.value }))}
+            placeholder="https://your-site.atlassian.net"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Atlassian email
+          <input
+            value={jiraForm.email}
+            onChange={(event) => setJiraForm((current) => ({ ...current, email: event.target.value }))}
+            placeholder="you@company.com"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          API token
+          <input
+            type="password"
+            value={jiraForm.token}
+            onChange={(event) => setJiraForm((current) => ({ ...current, token: event.target.value }))}
+            placeholder="Atlassian API token"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Project key
+          <input
+            value={jiraForm.projectKey}
+            onChange={(event) =>
+              setJiraForm((current) => ({ ...current, projectKey: event.target.value }))
+            }
+            placeholder="MER"
+            autoComplete="off"
+          />
+        </label>
+        <div className="creds-actions">
+          <button type="submit" disabled={jiraBusy}>
+            Save Jira
+          </button>
+          {jira.configured ? (
+            <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
+              Clear
+            </button>
+          ) : null}
+          <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
+            {jira.configured
+              ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
+              : "Dummy Jira until you save a token."}
+            {jiraNote ? ` ${jiraNote}` : ""}
+          </p>
+        </div>
+      </form>
       <p className="hint">
-        Try <code>create 8 salesforce cases with comments, CRM</code>,{" "}
-        <code>create 35 jira cases with P0</code>, or{" "}
+        Try <code>create 10 jira tickets with details and dependencies</code>,{" "}
+        <code>create 8 salesforce cases with comments, CRM</code>, or{" "}
         <code>create 30 sap open, 20 sap closed, 5 closed evidence for 9 open</code>.
       </p>
       <div className="chips">

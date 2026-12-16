@@ -21,6 +21,9 @@ export type Account = {
   tier: string;
   account_number: string;
   contract: string;
+  support_engineer: string;
+  support_engineer_role: string;
+  support_group: string;
 };
 
 export type GeneratedCase = {
@@ -174,7 +177,7 @@ export function generateCases(
     }
     const imagePng =
       extrasHere.includes("image") || extrasHere.includes("evidence")
-        ? demoPngBytes(index)
+        ? demoPngBytes(index, 48)
         : null;
     const imageName = imagePng ? `meridian-demo-${index}.png` : null;
     out.push({
@@ -234,7 +237,7 @@ function attachEvidenceLinks(
       row.labels.push("evidence");
       for (const target of row.evidence_for) row.labels.push(`evidence-for-idx-${target}`);
       if (!row.image_png) {
-        row.image_png = demoPngBytes(row.index);
+        row.image_png = demoPngBytes(row.index, 48);
         row.image_name = `meridian-demo-evidence-${row.index}.png`;
       }
       row.comments.push({

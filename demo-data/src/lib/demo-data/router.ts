@@ -11,6 +11,7 @@ export const DEMO_DATA_CHIPS = [
   "create 35 sap tickets",
   "create 35 jira cases with P0",
   "create 12 servicenow incidents",
+  "create 10 jira tickets with details and dependencies",
   "reset Meridian demo",
   "seed 50 cases then show open count",
 ];

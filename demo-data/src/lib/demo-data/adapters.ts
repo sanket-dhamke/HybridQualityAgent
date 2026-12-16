@@ -300,8 +300,8 @@ export async function resetLabeled(adapter: AdapterName): Promise<ResetResult> {
     remaining_labeled: 0,
     mode: adapter === "jira" ? "jira-fixture" : `${adapter}-fixture`,
   };
-  if (!jiraLiveConfigured()) return disk;
-  const live = await liveReset(adapter);
+  if (adapter !== "jira" || !jiraLiveConfigured()) return disk;
+  const live = await liveReset("jira");
   return {
     deleted: live.deleted + disk.deleted,
     remaining_labeled: live.remaining_labeled,
@@ -319,7 +319,6 @@ export async function resetAll(): Promise<Record<string, ResetResult>> {
 }
 
 export async function snapshotCounts(): Promise<{ open: number; closed: number; total: number }> {
-  if (jiraLiveConfigured()) return jiraCounts();
   const parts = await Promise.all(
     (["jira", "salesforce", "sap", "servicenow", "zendesk"] as AdapterName[]).map((name) =>
       adapterCounts(name),
@@ -363,8 +362,8 @@ export async function ensureCases(
   replace: boolean,
 ): Promise<AdapterResult> {
   if (replace) await resetLabeled(adapter);
-  if (jiraLiveConfigured()) {
-    return liveEnsure(stampForLive(cases, adapter), adapter);
+  if (adapter === "jira" && jiraLiveConfigured()) {
+    return liveEnsure(stampForLive(cases, "jira"), "jira");
   }
   const rows = await loadRecords(adapter);
   const have = new Set<number>();
