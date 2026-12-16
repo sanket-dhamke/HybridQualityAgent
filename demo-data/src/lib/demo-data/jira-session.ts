@@ -1,4 +1,5 @@
 import { sql } from "../db";
+import { openSecret, sealSecret } from "../secret-box";
 import { requireVisitorId } from "../visitor";
 
 export const LIVE_MAX_CASES = 20;
@@ -30,15 +31,6 @@ function normalizeSite(raw: string): string {
   }
 }
 
-export function envJira(): VisitorJira | null {
-  const site = normalizeSite(process.env.JIRA_BASE_URL || "");
-  const email = (process.env.JIRA_EMAIL || "").trim();
-  const token = (process.env.JIRA_API_TOKEN || process.env.ATLASSIAN_API_TOKEN || "").trim();
-  const projectKey = (process.env.JIRA_PROJECT_KEY || "MER").trim() || "MER";
-  if (!site || !email || !token) return null;
-  return { site, email, token, projectKey };
-}
-
 export function parseJiraInput(body: {
   site?: string;
   email?: string;
@@ -48,7 +40,7 @@ export function parseJiraInput(body: {
   const site = normalizeSite(String(body.site || ""));
   const email = String(body.email || "").trim();
   const token = String(body.token || "").trim();
-  const projectKey = String(body.projectKey || "MER").trim().toUpperCase() || "MER";
+  const projectKey = (String(body.projectKey || "MER").trim().toUpperCase() || "MER");
   if (!site || !email || !token) return null;
   return { site, email, token, projectKey };
 }
@@ -61,20 +53,31 @@ export async function loadVisitorJiraRow(): Promise<VisitorJira | null> {
   );
   const row = rows[0];
   if (!row) return null;
-  return {
+  let token: string;
+  try {
+    token = await openSecret(row.token);
+  } catch {
+    return null;
+  }
+  const creds = {
     site: row.site,
     email: row.email,
-    token: row.token,
+    token,
     projectKey: row.project_key || "MER",
   };
+  if (!row.token.startsWith("v1:")) {
+    await saveVisitorJira(creds);
+  }
+  return creds;
 }
 
 export async function loadJiraForLive(): Promise<VisitorJira | null> {
-  return (await loadVisitorJiraRow()) || envJira();
+  return loadVisitorJiraRow();
 }
 
 export async function saveVisitorJira(creds: VisitorJira): Promise<void> {
   const visitorId = requireVisitorId();
+  const token = await sealSecret(creds.token);
   await sql(
     `insert into visitor_jira (visitor_id, site, email, token, project_key, updated_at)
      values ($1, $2, $3, $4, $5, now())
@@ -84,7 +87,7 @@ export async function saveVisitorJira(creds: VisitorJira): Promise<void> {
        token = excluded.token,
        project_key = excluded.project_key,
        updated_at = now()`,
-    [visitorId, creds.site, creds.email, creds.token, creds.projectKey],
+    [visitorId, creds.site, creds.email, token, creds.projectKey],
   );
 }
 

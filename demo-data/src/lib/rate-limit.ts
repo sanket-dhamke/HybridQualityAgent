@@ -3,13 +3,18 @@ import { sql } from "./db";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const VISITOR_MAX = 12;
-const GLOBAL_MAX = 80;
-const GLOBAL_KEY = "global";
+const LOGIN_VISITOR_MAX = 8;
+const LOGIN_USER_MAX = 20;
 
 export async function allowChatBurst(visitorId: string): Promise<boolean> {
   await sql("delete from chat_rate where window_start < now() - interval '1 hour'");
-  if (!(await bump(GLOBAL_KEY, GLOBAL_MAX))) return false;
-  return bump(visitorId, VISITOR_MAX);
+  return bump(`chat:${visitorId}`, VISITOR_MAX);
+}
+
+export async function allowLoginBurst(visitorId: string): Promise<boolean> {
+  await sql("delete from chat_rate where window_start < now() - interval '1 hour'");
+  if (!(await bump(`login:visitor:${visitorId}`, LOGIN_VISITOR_MAX))) return false;
+  return bump("login:user:admin", LOGIN_USER_MAX);
 }
 
 async function bump(rawKey: string, maxHits: number): Promise<boolean> {

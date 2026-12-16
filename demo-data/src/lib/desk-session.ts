@@ -39,7 +39,11 @@ export async function createDeskSession(): Promise<string> {
 
 export async function deskSessionIsValid(token: string | null): Promise<boolean> {
   if (!token || !TOKEN_RE.test(token)) return false;
-  const rows = await sql<{ token: string }>("select token from desk_session where token = $1", [token]);
+  await sql("delete from desk_session where created_at < now() - interval '7 days'");
+  const rows = await sql<{ token: string }>(
+    "select token from desk_session where token = $1 and created_at > now() - interval '7 days'",
+    [token],
+  );
   return Boolean(rows[0]);
 }
 

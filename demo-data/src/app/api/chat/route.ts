@@ -16,13 +16,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Cross-site writes are blocked." }, { status: 403 });
   }
   const visitor = visitorFromRequest(request);
-  if (!(await allowChatBurst(visitor.id))) {
-    return jsonForVisitor(
-      visitor,
-      { error: "Too many create/reset/seed requests. Wait a few minutes." },
-      { status: 429 },
-    );
-  }
   let body: unknown;
   try {
     body = await request.json();
@@ -42,6 +35,13 @@ export async function POST(request: Request) {
       visitor,
       { error: "Sign in to create, seed, or reset tickets. Public chat stays dummy fixtures only." },
       { status: 401 },
+    );
+  }
+  if (demoRequestMutates(question) && !(await allowChatBurst(visitor.id))) {
+    return jsonForVisitor(
+      visitor,
+      { error: "Too many create/reset/seed requests. Wait a few minutes." },
+      { status: 429 },
     );
   }
   const result = await runWithVisitor(visitor.id, async () => {

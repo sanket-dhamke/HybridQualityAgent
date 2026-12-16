@@ -54,7 +54,6 @@ type JiraStatus = {
   site: string;
   email: string;
   projectKey: string;
-  bound?: boolean;
   account?: string;
   error?: string;
 };
@@ -341,9 +340,7 @@ export default function Page() {
           <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
             {jira.configured
               ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
-              : jira.bound
-                ? "Bound Jira secrets are available after sign-in. Or connect a site here."
-                : "Dummy Jira until you connect a site, email, and token here."}
+              : "Dummy Jira until you connect a site, email, and token here."}
             {jiraNote ? ` ${jiraNote}` : ""}
           </p>
         </div>

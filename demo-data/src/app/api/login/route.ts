@@ -1,6 +1,7 @@
 import { allowSameOriginWrite } from "@/lib/csrf";
 import { checkDeskLogin } from "@/lib/desk-gate";
 import { createDeskSession, sessionCookieHeader } from "@/lib/desk-session";
+import { allowLoginBurst } from "@/lib/rate-limit";
 import { jsonForVisitor, visitorFromRequest } from "@/lib/visitor";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Cross-site writes are blocked." }, { status: 403 });
   }
   const visitor = visitorFromRequest(request);
+  if (!(await allowLoginBurst(visitor.id))) {
+    return jsonForVisitor(
+      visitor,
+      { error: "Too many sign-in tries. Wait a few minutes." },
+      { status: 429 },
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();

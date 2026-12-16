@@ -45,7 +45,7 @@ Same contract as `agent/demo_data/`:
 
 | Mode | When | What happens |
 | --- | --- | --- |
-| Live Jira | signed in, then Connect Jira (or bound secrets after sign-in) | Create/delete issues labeled `meridian-demo` only |
+| Live Jira | signed in, then Connect Jira in the form (that visitor only) | Create/delete issues labeled `meridian-demo` only |
 | Jira-like fixture | signed in, Jira not connected | Labeled records in the app database |
 | Salesforce / SAP / ServiceNow / Zendesk | signed-in chat names them | Dummy native tickets (disk fixtures). Not a GaussIQ clone |
 

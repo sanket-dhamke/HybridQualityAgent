@@ -3,7 +3,6 @@ import { requestIsSignedIn } from "@/lib/desk-session";
 import { runWithJiraCreds, verifyLive } from "@/lib/demo-data/jira-live";
 import {
   clearVisitorJira,
-  envJira,
   loadVisitorJiraRow,
   parseJiraInput,
   publicJiraStatus,
@@ -21,10 +20,7 @@ export async function GET(request: Request) {
   const visitor = visitorFromRequest(request);
   if (!(await requestIsSignedIn(request))) return deny(visitor);
   const creds = await runWithVisitor(visitor.id, () => loadVisitorJiraRow());
-  return jsonForVisitor(visitor, {
-    ...publicJiraStatus(creds),
-    bound: Boolean(envJira()),
-  });
+  return jsonForVisitor(visitor, publicJiraStatus(creds));
 }
 
 export async function DELETE(request: Request) {
@@ -34,7 +30,7 @@ export async function DELETE(request: Request) {
   const visitor = visitorFromRequest(request);
   if (!(await requestIsSignedIn(request))) return deny(visitor);
   await runWithVisitor(visitor.id, () => clearVisitorJira());
-  return jsonForVisitor(visitor, { ...publicJiraStatus(null), bound: Boolean(envJira()) });
+  return jsonForVisitor(visitor, publicJiraStatus(null));
 }
 
 export async function POST(request: Request) {
@@ -66,7 +62,6 @@ export async function POST(request: Request) {
       await saveVisitorJira(parsed);
       return {
         ...publicJiraStatus(parsed),
-        bound: Boolean(envJira()),
         account: verify.account,
         labeled: verify.labeled,
       };
