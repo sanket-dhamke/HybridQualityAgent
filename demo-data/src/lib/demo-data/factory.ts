@@ -2,7 +2,8 @@ import casesTmpl from "./templates/cases.json";
 import commentsTmpl from "./templates/comments.json";
 import crmTmpl from "./templates/crm.json";
 import logsTmpl from "./templates/logs.json";
-import { demoPngBytes } from "./png";
+import { formatMeridianPath } from "./meridian-path";
+import { screenshotFor } from "./screenshots";
 
 export const DEMO_LABEL = "meridian-demo";
 export const CLOSED_STATUSES = new Set([
@@ -40,6 +41,7 @@ export type GeneratedCase = {
   crm: Account | null;
   image_png: Buffer | null;
   image_name: string | null;
+  image_mime: string | null;
   labels: string[];
   open: boolean;
   evidence_for: number[];
@@ -133,13 +135,13 @@ export function generateCases(
       extrasCount != null && index > Number(extrasCount)
         ? ["comments", "log", "crm", "image"]
         : blanket;
-    let description =
-      `Dummy tenant case ${index} for Meridian demo data.\n` +
-      `Account: ${account.name} (${account.account_number}).\n` +
-      `Symptom: ${symptom}.\n` +
-      `Repro: ${repro}\n` +
-      "Personal Meridian lab — not affiliated with GaussIQ. Dummy tenant.\n" +
-      "Filled from templates. No paid language model per ticket.";
+    const templated = pick(
+      (casesTmpl as { descriptions?: string[] }).descriptions || [],
+      index,
+    );
+    const description = templated
+      ? templated.split("{n}").join(String(index))
+      : `Hi support,\n\n${symptom}.\n\nSteps:\n${repro}\n\nExpected: the page works.\nActual: the error in the screenshot.\n\nProduction. Screenshot attached.`;
     const comments: { author: string; body: string }[] = [];
     if (extrasHere.includes("comments")) {
       commentsTmpl.bodies.forEach((body, offset) => {
@@ -154,6 +156,10 @@ export function generateCases(
         });
       });
     }
+    comments.push({
+      author: "Meridian",
+      body: formatMeridianPath({ summary, index }),
+    });
     let logText: string | null = null;
     if (extrasHere.includes("log")) {
       const second = index % 60;
@@ -170,16 +176,13 @@ export function generateCases(
         .join("\n");
     }
     const crm = extrasHere.includes("crm") ? { ...account } : null;
-    if (crm) {
-      description +=
-        `\nCRM: account=${crm.name} industry=${crm.industry} ` +
-        `region=${crm.region} tier=${crm.tier} contract=${crm.contract}`;
-    }
-    const imagePng =
+    const shot =
       extrasHere.includes("image") || extrasHere.includes("evidence")
-        ? demoPngBytes(index, 48)
+        ? screenshotFor(summary, index)
         : null;
-    const imageName = imagePng ? `meridian-demo-${index}.png` : null;
+    const imagePng = shot?.bytes ?? null;
+    const imageName = shot?.name ?? null;
+    const imageMime = shot?.mime ?? null;
     out.push({
       index,
       summary,
@@ -194,6 +197,7 @@ export function generateCases(
       crm,
       image_png: imagePng,
       image_name: imageName,
+      image_mime: imageMime,
       labels: [DEMO_LABEL, indexLabel(index)],
       open: isOpen(status),
       evidence_for: [],
@@ -237,8 +241,10 @@ function attachEvidenceLinks(
       row.labels.push("evidence");
       for (const target of row.evidence_for) row.labels.push(`evidence-for-idx-${target}`);
       if (!row.image_png) {
-        row.image_png = demoPngBytes(row.index, 48);
-        row.image_name = `meridian-demo-evidence-${row.index}.png`;
+        const shot = screenshotFor(row.summary, row.index);
+        row.image_png = shot.bytes;
+        row.image_name = shot.name;
+        row.image_mime = shot.mime;
       }
       row.comments.push({
         author: row.reporter,

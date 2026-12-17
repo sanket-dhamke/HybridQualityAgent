@@ -247,7 +247,7 @@ export function ticketsFromCases(
       hasLog: Boolean(item.log_text),
       logText: item.log_text,
       imageDataUrl: item.image_png
-        ? `data:image/png;base64,${item.image_png.toString("base64")}`
+        ? `data:${item.image_mime || "image/png"};base64,${item.image_png.toString("base64")}`
         : null,
       imageName: item.image_name,
       engineer: account.support_engineer,

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { GeneratedCase } from "./factory";
 import { CLOSED_STATUSES, DEMO_LABEL, isOpen } from "./factory";
+import { formatMeridianPath, pathAlreadyPosted } from "./meridian-path";
 import type { VisitorJira } from "./jira-session";
 import type { DemoRecord } from "./store";
 
@@ -61,16 +62,66 @@ function issueType(): string {
 }
 
 function adf(text: string) {
+  const lines = (text || " ").split("\n");
   return {
     type: "doc",
     version: 1,
-    content: [
-      {
-        type: "paragraph",
-        content: [{ type: "text", text: text || " " }],
-      },
-    ],
+    content: lines.map((line) => ({
+      type: "paragraph",
+      content: line.length ? [{ type: "text", text: line }] : [],
+    })),
   };
+}
+
+function extractAdf(node: unknown): string {
+  if (!node) return "";
+  if (typeof node === "string") return node;
+  if (typeof node !== "object") return "";
+  const rec = node as { text?: string; content?: unknown[] };
+  if (typeof rec.text === "string") return rec.text;
+  if (Array.isArray(rec.content)) return rec.content.map(extractAdf).join("\n");
+  return "";
+}
+
+function flattenComments(row?: DemoRecord): string {
+  if (!row) return "";
+  const fields = row.fields && typeof row.fields === "object" ? (row.fields as DemoRecord) : {};
+  const comment = (row.comment || fields.comment) as { comments?: unknown } | undefined;
+  const comments = Array.isArray(comment?.comments)
+    ? comment.comments
+    : Array.isArray(row.comments)
+      ? row.comments
+      : [];
+  return comments
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return "";
+      const rec = entry as { body?: unknown };
+      if (typeof rec.body === "string") return rec.body;
+      return extractAdf(rec.body);
+    })
+    .join("\n");
+}
+
+async function liveFillPath(key: string, item: GeneratedCase, existingRow?: DemoRecord): Promise<void> {
+  try {
+    if (pathAlreadyPosted(flattenComments(existingRow))) return;
+    if (!existingRow) {
+      const got = await liveRequest(
+        "GET",
+        `/rest/api/3/issue/${encodeURIComponent(key)}?fields=comment`,
+      );
+      const parsed =
+        got.parsed && typeof got.parsed === "object" ? (got.parsed as DemoRecord) : undefined;
+      if (pathAlreadyPosted(flattenComments(parsed))) return;
+    }
+    await liveRequest("POST", `/rest/api/3/issue/${encodeURIComponent(key)}/comment`, {
+      payload: {
+        body: adf(formatMeridianPath({ summary: item.summary, index: item.index, key })),
+      },
+    });
+  } catch {
+    // Path fill is best-effort. Ticket create still succeeds.
+  }
 }
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -351,6 +402,8 @@ export async function liveEnsure(
   for (const item of cases) {
     if (existing.has(item.index)) {
       skipped += 1;
+      const existingKey = existing.get(item.index)?.key;
+      if (existingKey) await liveFillPath(String(existingKey), item, existing.get(item.index));
       continue;
     }
     try {
@@ -413,24 +466,11 @@ async function liveLinkDependencies(
 
 async function liveCreate(item: GeneratedCase): Promise<{ key: string; id: string }> {
   if (!projectKey()) throw new Error("Connect Jira is missing a project key. Token not shown.");
-  const account = item.crm || item.account;
-  const description = [
-    item.description,
-    `Account: ${account.name} (${account.account_number}) · ${account.industry} · ${account.region} · ${account.tier}`,
-    `Contract: ${account.contract}`,
-    account.support_engineer
-      ? `Support engineer: ${account.support_engineer} (${account.support_engineer_role}) · ${account.support_group}`
-      : "",
-    item.evidence_for.length ? `Depends on / evidence for indexes: ${item.evidence_for.join(", ")}` : "",
-    item.evidence_from.length ? `Has evidence from indexes: ${item.evidence_from.join(", ")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
   const payload = {
     fields: {
       project: { key: projectKey() },
       summary: item.summary,
-      description: adf(description),
+      description: adf(item.description),
       issuetype: { name: issueType() },
       labels: [...item.labels],
       priority: { name: item.priority },
@@ -441,17 +481,9 @@ async function liveCreate(item: GeneratedCase): Promise<{ key: string; id: strin
   const key = String((parsed as { key?: string } | null)?.key || "");
   const id = String((parsed as { id?: string } | null)?.id || "");
   if (!key) throw new Error("Jira create returned no key. Token not shown.");
-  const path = `/rest/api/3/issue/${encodeURIComponent(key)}`;
-  for (const comment of item.comments) {
-    await liveRequest("POST", `${path}/comment`, { payload: { body: adf(comment.body) } });
-  }
-  if (item.log_text) {
-    await liveRequest("POST", `${path}/comment`, {
-      payload: { body: adf("[work log]\n" + item.log_text) },
-    });
-  }
+  await liveFillPath(key, item);
   if (item.image_png && item.image_name) {
-    await liveAttach(key, item.image_name, item.image_png);
+    await liveAttach(key, item.image_name, item.image_png, item.image_mime);
   }
   if (!item.open) await liveClose(key);
   return { key, id };
@@ -471,17 +503,25 @@ async function liveClose(key: string): Promise<void> {
   await liveRequest("POST", path, { payload: { transition: { id: match.id } } });
 }
 
-async function liveAttach(key: string, filename: string, png: Buffer): Promise<void> {
+async function liveAttach(
+  key: string,
+  filename: string,
+  bytes: Buffer,
+  mime?: string | null,
+): Promise<void> {
   const boundary = "----MeridianDemoBoundary";
   const safeName = filename.split('"').join("");
+  const contentType =
+    mime ||
+    (/\.jpe?g$/i.test(filename) ? "image/jpeg" : /\.gif$/i.test(filename) ? "image/gif" : "image/png");
   const body = Buffer.concat([
     Buffer.from(`--${boundary}\r\n`, "utf8"),
     Buffer.from(
       `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n`,
       "utf8",
     ),
-    Buffer.from("Content-Type: image/png\r\n\r\n", "utf8"),
-    png,
+    Buffer.from(`Content-Type: ${contentType}\r\n\r\n`, "utf8"),
+    bytes,
     Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"),
   ]);
   await liveRequest("POST", `/rest/api/3/issue/${encodeURIComponent(key)}/attachments`, {
