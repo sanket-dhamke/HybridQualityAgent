@@ -230,9 +230,10 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Dummy Salesforce, SAP, ServiceNow, and Zendesk tickets use that system’s layout, logo,
-        comments, CRM, support engineer, work log, and attachments. Sign in, then use the Eric
-        chips: reset the env, then load Jira / Salesforce. Open{" "}
+        Live Jira tickets are filed as customer bugs. The description stays the reporter’s
+        symptom. Meridian adds one MERIDIAN-PATH comment (RCA, why this path, recommended
+        engineer, steps) and a real-looking screenshot (500, NPE, 404, 401, TLS). Sign in, then
+        use the Eric chips: reset the env, then load Jira / Salesforce. Open{" "}
         <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
         (same window). Labeled <strong>meridian-demo</strong>. Never
         paste tokens in chat.

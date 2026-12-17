@@ -105,7 +105,7 @@ export function formatResult(
     const keyList = (result.keys || []).join(", ");
     lines.push(
       "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site" +
-        `${project} (comments, work log, screenshot, Relates links). Token not shown.`,
+        `${project} (one MERIDIAN-PATH comment, screenshot). Token not shown.`,
     );
     lines.push(keyList ? `jira keys: ${keyList}` : "jira keys: none — create did not return issue keys.");
   } else if (mode.includes("jira-live")) {

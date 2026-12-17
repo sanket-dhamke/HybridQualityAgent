@@ -1,36 +1,54 @@
 {
-  "note": "Deterministic Meridian dummy-tenant templates. Not a paid model. Not affiliated with GaussIQ.",
+  "note": "Customer-filed dummy bugs. RCA and engineer live in the MERIDIAN-PATH comment, not the description.",
   "summaries": [
-    "TLS handshake timeout on edge node {n}",
-    "Search index lag after ingest wave {n}",
-    "Session cookie dropped on dashboard refresh {n}",
-    "Open-case widget shows stale count {n}",
-    "Comment thread missing latest engineer note {n}",
-    "Attachment preview blank for PNG {n}",
-    "Assignee roster lists Unassigned after reconnect {n}",
-    "Closed-case filter still shows To Do {n}",
-    "CRM account name truncated on case header {n}",
-    "Work log timestamp skew vs ticket clock {n}"
+    "etcd control plane 500 — wal fsync NullPointerException",
+    "502 Bad Gateway after TLS certificate rotation",
+    "401 Unauthorized — Okta SCIM session cookie dropped on login",
+    "500 Internal Server Error — NullPointerException on usage meter invoice",
+    "Node pool eviction blocked by disruption budget",
+    "SIEM audit export stalled on collector partition",
+    "Private Link DNS SERVFAIL — 404 on invoice PDF",
+    "Workspace key rotation returns 401 for admin",
+    "SSO login clock skew on token nbf",
+    "502s after last night's TLS certificate rotation"
   ],
   "symptoms": [
-    "handshake timeout after 10s",
-    "search hits lag the source by several minutes",
-    "session cookie is missing after refresh",
-    "open count does not match the live queue",
-    "latest comment is not in the thread",
-    "PNG preview renders empty",
-    "assignee is blank after Connect",
-    "closed tickets leak into the open list",
-    "account name cuts off at 12 characters",
-    "work-log time is 5 minutes behind"
+    "control-plane API returns 500; NullPointerException in WalFsyncMonitor.check",
+    "browser shows ERR_SSL_HANDSHAKE_FAILURE then 502 Bad Gateway",
+    "Sign in with Okta fails: session cookie dropped, IDP-SESSION-22",
+    "Invoice preview returns 500; NullPointerException at InvoiceMeterService.java:214",
+    "replacement pods stay Pending; disruption budget blocks the drain",
+    "SIEM is missing the last shift of audit events",
+    "invoice PDF URL returns 404 after Private Link DNS SERVFAIL",
+    "admin console returns 401 while rotating the workspace key",
+    "SSO login loops; token nbf is 4 minutes in the future",
+    "edge VIP still presents the previous leaf after rotation"
   ],
   "repro": [
-    "Open the dummy tenant, connect the ticketing adapter, reload the case.",
-    "Create a comment, wait 15s, reopen the case.",
-    "Attach the demo PNG, open the preview pane.",
-    "Toggle open vs closed on the queue widget."
+    "Open the control-plane API status page, refresh, capture the 500 and the attached stack.",
+    "Hit https://edge.kestrel-logistics.com/api/v2/jobs in Chrome, hard refresh, screenshot the TLS error.",
+    "Sign in at https://id.harbor-clinic.com/login with Okta, then refresh the dashboard.",
+    "Open Billing → Invoice preview for the current period and wait for the 500 banner.",
+    "Cordon the noisy node and watch the drain against the pod disruption budget.",
+    "Trigger a SIEM audit export for the last 12 hours and compare event counts.",
+    "Open the invoice PDF link after a Private Link DNS lookup.",
+    "Admin → Security → Rotate workspace key, then retry an API call with the new key.",
+    "Sign in with SSO, wait for the nbf clock check, screenshot the loop.",
+    "curl -v the edge VIP and compare the served certificate serial with last night's rotation."
+  ],
+  "descriptions": [
+    "Hi support,\n\nThe control-plane API started returning HTTP 500 around 07:00 UTC. The attached terminal capture shows:\n\njava.lang.NullPointerException: Cannot invoke InvoiceMeterService.rate() because usageWindow is null\nat com.atlas.runtime.WalFsyncMonitor.check (WalFsyncMonitor.java:91)\n\netcd wal fsync on member b is also climbing. This is production, not staging.\n\nSteps:\n1. Open the control-plane status page\n2. Refresh\n3. 500 with the stack above\n\nExpected: cluster status 200.\nActual: 500 + NPE. Screenshot attached.\n\nNo deploy on our side since yesterday.",
+    "Hi support,\n\nAfter last night's TLS certificate rotation we cannot load the edge API. Chrome shows \"This site can't provide a secure connection\" then the gateway returns 502 Bad Gateway.\n\nURL: https://edge.kestrel-logistics.com/api/v2/jobs\nError: NET::ERR_SSL_PROTOCOL_ERROR / ERR_SSL_HANDSHAKE_FAILURE\nHandshake timeout after 10s. Certificate serial mismatch.\n\nSteps:\n1. Open the URL in Chrome\n2. Hard refresh\n3. TLS error, then 502\n\nExpected: jobs list.\nActual: handshake failure. Screenshot attached.\n\nStarted ~07:10 UTC. Production, EU-west.",
+    "Hi support,\n\nClinicians cannot sign in this morning. The Harbor Clinic login page accepts the password, then fails with:\n\nSign-in failed. Session cookie was dropped after refresh. Error IDP-SESSION-22.\n\nURL: https://id.harbor-clinic.com/login\nThey use Sign in with Okta. A hard refresh drops the session cookie every time.\n\nSteps:\n1. Open the login page\n2. Sign in with Okta\n3. Refresh the dashboard\n\nExpected: stay signed in.\nActual: 401 / cookie gone. Screenshot attached.\n\nStarted after last night's SCIM group push.",
+    "Hi support,\n\nInvoice preview is down for the current billing period. The billing console shows a red banner:\n\n500 Internal Server Error\nNullPointerException at InvoiceMeterService.java:214\nCannot invoke calculateLineItem because meter is null\n\nURL: https://billing.atlas-harbor.com/invoices/preview\n\nSteps:\n1. Billing → Invoice preview\n2. Select the current period\n3. 500 with the Java stack\n\nExpected: invoice PDF preview.\nActual: 500 NPE. Screenshot attached.\n\nFinance needs this before renewal. Production.",
+    "Hi support,\n\nNight sort is delayed. Memory pressure on the node pool met a pod disruption budget, so eviction is blocked and replacement pods stay Pending.\n\nSteps:\n1. Cordon the noisy node\n2. Watch the drain\n3. PDB refuses the eviction\n\nExpected: pods reschedule.\nActual: Pending + blocked drain.\n\nCluster is production. Started on the last scale event.",
+    "Hi support,\n\nOur SIEM is missing audit events for the last shift. The collector export looks stalled on one partition. If the gap crosses a shift this becomes a compliance finding.\n\nSteps:\n1. Run an audit export for the last 12 hours\n2. Compare event counts with the previous day\n3. One partition lags\n\nExpected: complete export.\nActual: gap on the collector.\n\nProduction. Please treat as time-sensitive.",
+    "Hi support,\n\nInvoice PDFs started 404-ing after we changed Private Link DNS TTL. The search/index console also shows a large 404 for /indexes/current.\n\nURL: https://search.atlas-harbor.com/indexes/wave-2\nMessage: Index not found. The search index after ingest wave returned 404 for /indexes/current.\nWe also see DNS SERVFAIL bursts on the Private Link resolver.\n\nSteps:\n1. Open the invoice PDF link\n2. Or open the indexes page\n3. 404\n\nExpected: PDF / current index.\nActual: 404. Screenshot attached.\n\nStarted after the TTL change.",
+    "Hi support,\n\nI am an admin and I cannot rotate the workspace API key. The console returns 401 Unauthorized when I try to mint the next key. Existing calls with the old key still work, so this looks like the rotation path, not a total outage.\n\nSteps:\n1. Admin → Security → Rotate workspace key\n2. Confirm\n3. 401\n\nExpected: new key issued, old key revocable.\nActual: 401. Screenshot of the auth failure attached.\n\nNeed this before the weekend cutover.",
+    "Hi support,\n\nSSO login is looping. The identity provider clock looks a few minutes ahead of ours, so token nbf fails and the session never sticks.\n\nSteps:\n1. Sign in with SSO\n2. Wait for the token check\n3. Loop back to login\n\nExpected: dashboard.\nActual: login loop, clock skew on nbf.\n\nStarted this morning. Multiple users.",
+    "Hi support,\n\nWe still see 502s after last night's TLS certificate rotation. One edge pod seems to present the previous leaf.\n\nURL: edge VIP /api/v2/jobs\nSame handshake failure as the original incident, then 502.\n\nScreenshot attached. Please confirm every pod has the new serial."
   ],
   "reporters": ["Priya Nair", "Alex Romero", "Jordan Blake", "Sam Okonkwo"],
-  "assignees": ["Sanket Dhamke", "Priya Nair", "Alex Romero", null],
-  "priorities": ["High", "Medium", "Medium", "Low"]
+  "assignees": [null, null, null, null],
+  "priorities": ["High", "Highest", "High", "High"]
 }
