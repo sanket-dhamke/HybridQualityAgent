@@ -195,6 +195,7 @@ export type MeridianDeskCase = {
   rootCause: string;
   steps: string[];
   open: boolean;
+  ticketComments?: Array<{ author: string; body: string }>;
 };
 
 export type MeridianClosedCase = {
@@ -316,6 +317,7 @@ export function ticketsToDeskCases(
       rootCause: dna.rootCause,
       steps: dna.steps,
       open: ticket.open,
+      ticketComments: ticket.comments,
     };
   });
 }
