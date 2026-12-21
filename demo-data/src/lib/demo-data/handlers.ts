@@ -96,25 +96,38 @@ export function formatResult(
   }
 
   const lines = [headline, ""];
-  const live = Boolean(result.live_jira);
+  const liveJira = Boolean(result.live_jira);
+  const liveSf = Boolean(result.live_salesforce);
   const mode = String(result.mode || "");
   if (intent === "reset") {
-    lines.push("scope: labeled meridian-demo records only (dummy tickets in this browser).");
-  } else if (live) {
-    const project = result.projectKey ? ` in project ${result.projectKey}` : "";
+    lines.push("scope: labeled meridian-demo records only (this visitor).");
+  } else if (liveJira || liveSf) {
     const keyList = (result.keys || []).join(", ");
-    lines.push(
-      "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site" +
-        `${project} (one MERIDIAN-PATH comment, screenshot). Token not shown.`,
-    );
-    lines.push(keyList ? `jira keys: ${keyList}` : "jira keys: none — create did not return issue keys.");
+    if (liveJira) {
+      const project = result.projectKey ? ` in project ${result.projectKey}` : "";
+      lines.push(
+        "adapter: live Jira. Issues labeled meridian-demo were opened on your Atlassian site" +
+          `${project} (one MERIDIAN-PATH comment, screenshot). Token not shown.`,
+      );
+      lines.push(keyList && mode.includes("jira") ? `jira keys: ${keyList}` : `keys: ${keyList || "none"}`);
+    }
+    if (liveSf) {
+      lines.push(
+        "adapter: live Salesforce. Cases were opened on your org (one MERIDIAN-PATH comment, screenshot). Password not shown.",
+      );
+      lines.push(keyList ? `salesforce cases: ${keyList}` : "salesforce cases: none — create did not return Case numbers.");
+    }
   } else if (mode.includes("jira-live")) {
     const project = result.projectKey ? ` project ${result.projectKey}` : "";
     lines.push(
       `adapter: live Jira did not create issue keys${project}. PASS is not claimed. Token not shown.`,
     );
+  } else if (mode.includes("salesforce-live")) {
+    lines.push("adapter: live Salesforce did not create cases. PASS is not claimed. Password not shown.");
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
+  } else if (mode.startsWith("salesforce")) {
+    lines.push("adapter: salesforce-fixture (no live Salesforce).");
   } else {
     lines.push(`adapter: ${mode} on disk. No remote ${result.adapter} account.`);
   }
@@ -135,7 +148,7 @@ export function formatResult(
   if (tickets.length) {
     lines.push(
       `queue: ${tickets.length} native-looking tickets rendered ` +
-        "(Jira / Salesforce / SAP / ServiceNow / Zendesk keys, fields, logos, comments, CRM, work log, evidence).",
+        "(Jira / Salesforce keys, fields, screenshot).",
     );
     lines.push(
       "desk: each dummy ticket is a GaussIQ case on Meridian " +
@@ -181,7 +194,8 @@ export function formatResult(
     closed: result.closed || 0,
     total,
     extras,
-    live_jira: live,
+    live_jira: liveJira,
+    live_salesforce: liveSf,
     keys: result.keys || [],
     project: result.projectKey || "",
     fraction,

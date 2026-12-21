@@ -1,4 +1,4 @@
-export const MAX_CASES = 500;
+export const MAX_CASES = 10;
 export const DEFAULT_CASES = 10;
 export const ADAPTER_NAMES = ["jira", "salesforce", "sap", "servicenow", "zendesk"] as const;
 
@@ -33,7 +33,7 @@ const RESET =
   /^(?:please )?(?:reset|wipe|erase|clear|delete)\b.+\b(?:meridian|demo|env)\b|\breset meridian\b|\breset the meridian env\b/i;
 const SEED = /\b(?:re)?seed\b/i;
 const CREATE =
-  /\b(?:create|make|generate|add|load|ingest)\s+\d+\s+(?:jira[- ]like\s+)?(?:cases?|tickets?)\b|\bjira[- ]like\b|\bload\s+jira\b|\bingestion\b|\bten engineers\b|\b\d+\s+engineers?\b/i;
+  /\b(?:create|make|generate|add|load|ingest)\s+\d+\s+(?:jira[- ]like\s+)?(?:cases?|tickets?)\b|\bjira[- ]like\b|\bload\s+jira\b|\bload\s+salesforce\b|\bingestion\b|\bten engineers\b|\b\d+\s+engineers?\b/i;
 const LOG = /\blogs?\b/i;
 const IMAGE = /\b(?:images?|screenshots?|attachments?|photos?|png)\b/i;
 const EVIDENCE = /evid(?:en|an)[a-z]*/i;

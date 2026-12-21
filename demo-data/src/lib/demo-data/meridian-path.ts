@@ -128,13 +128,19 @@ export function pathFor(summary: string, index: number): PathDna {
   return PATHS.find((row) => row.test.test(summary)) ?? PATHS[(index - 1) % PATHS.length] ?? FALLBACK;
 }
 
-export function formatMeridianPath(item: { summary: string; index: number; key?: string }): string {
+export function formatMeridianPath(item: {
+  summary: string;
+  index: number;
+  key?: string;
+  system?: string;
+}): string {
   const dna = pathFor(item.summary, item.index);
   const steps = dna.steps.map((step, offset) => `${offset + 1}. ${step}`).join("\n");
+  const system = item.system || "Jira";
   return [
     `${PATH_MARK} — recommended resolve path from Meridian`,
     "",
-    "Stay in Jira. Managers use the Meridian desk. This is the only Meridian comment on the ticket.",
+    `Stay in ${system}. Managers use the Meridian desk. This is the only Meridian comment on the ticket.`,
     "",
     `Ticket: ${item.key || `demo-${item.index}`}`,
     `RCA: ${dna.rootCause}`,

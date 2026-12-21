@@ -2,7 +2,7 @@ import { sql } from "../db";
 import { openSecret, sealSecret } from "../secret-box";
 import { requireVisitorId } from "../visitor";
 
-export const LIVE_MAX_CASES = 20;
+export const LIVE_MAX_CASES = 10;
 
 export type VisitorJira = {
   site: string;

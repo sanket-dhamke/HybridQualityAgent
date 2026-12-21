@@ -1,16 +1,16 @@
 "use client";
 
 import { TicketBoard } from "@/components/TicketBoard";
-import { DEMO_DATA_CHIPS, ERIC_DEMO_CHIPS } from "@/lib/demo-data/chips";
+import { ERIC_DEMO_CHIPS } from "@/lib/demo-data/chips";
 import type { TicketPreview } from "@/lib/demo-data/preview";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-const CHIPS = DEMO_DATA_CHIPS;
+const CHIPS = ERIC_DEMO_CHIPS;
 
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
 const GREETING =
-  "Public chat is dummy fixtures only. Sign in as admin to create, seed, or reset tickets, and to Connect Jira for live meridian-demo issues.\n" +
-  "Salesforce, SAP, ServiceNow, and Zendesk stay dummy native tickets. Never paste an API token in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
+  "Public chat is dummy fixtures only. Sign in as admin to create or reset tickets, and to Connect Jira or Connect Salesforce for live meridian-demo tickets.\n" +
+  "Never paste an API token or password in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
 
 type ChatResult = {
   question: string;
@@ -25,6 +25,7 @@ type ChatResult = {
     total?: number;
     deleted?: number;
     live_jira?: boolean;
+    live_salesforce?: boolean;
     llm_per_ticket?: boolean;
   } | null;
   source_label?: string;
@@ -47,20 +48,37 @@ type JiraStatus = {
   error?: string;
 };
 
+type SalesforceStatus = {
+  configured: boolean;
+  username: string;
+  loginHost: string;
+  account?: string;
+  error?: string;
+};
+
+const EMPTY_JIRA: JiraStatus = {
+  configured: false,
+  site: "",
+  email: "",
+  projectKey: "MER",
+};
+
+const EMPTY_SALESFORCE: SalesforceStatus = {
+  configured: false,
+  username: "",
+  loginHost: "login.salesforce.com",
+};
+
 export default function Page() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [jiraBusy, setJiraBusy] = useState(false);
+  const [sfBusy, setSfBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginNote, setLoginNote] = useState("");
   const [loginForm, setLoginForm] = useState({ username: "admin", password: "" });
-  const [jira, setJira] = useState<JiraStatus>({
-    configured: false,
-    site: "",
-    email: "",
-    projectKey: "MER",
-  });
+  const [jira, setJira] = useState<JiraStatus>(EMPTY_JIRA);
   const [jiraForm, setJiraForm] = useState({
     site: "",
     email: "",
@@ -68,6 +86,14 @@ export default function Page() {
     projectKey: "MER",
   });
   const [jiraNote, setJiraNote] = useState("");
+  const [salesforce, setSalesforce] = useState<SalesforceStatus>(EMPTY_SALESFORCE);
+  const [sfForm, setSfForm] = useState({
+    username: "",
+    password: "",
+    token: "",
+    loginHost: "login.salesforce.com",
+  });
+  const [sfNote, setSfNote] = useState("");
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([{ role: "agent", text: GREETING }]);
 
@@ -90,6 +116,18 @@ export default function Page() {
           site: status.site || current.site,
           email: status.email || current.email,
           projectKey: status.projectKey || current.projectKey,
+        }));
+      })
+      .catch(() => undefined);
+    void fetch("/api/salesforce-creds", { cache: "no-store" })
+      .then((response) => response.json() as Promise<SalesforceStatus>)
+      .then((status) => {
+        if (!status || status.error) return;
+        setSalesforce(status);
+        setSfForm((current) => ({
+          ...current,
+          username: status.username || current.username,
+          loginHost: status.loginHost || current.loginHost,
         }));
       })
       .catch(() => undefined);
@@ -121,7 +159,20 @@ export default function Page() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ question: text }),
       });
-      const payload = (await response.json()) as ChatResult & { error?: string };
+      let payload: ChatResult & { error?: string };
+      try {
+        payload = (await response.json()) as ChatResult & { error?: string };
+      } catch {
+        setMessages((current) => [
+          ...current,
+          {
+            role: "agent",
+            text: `The chat service returned HTTP ${response.status}.`,
+            error: "http",
+          },
+        ]);
+        return;
+      }
       if (!response.ok) {
         setMessages((current) => [
           ...current,
@@ -177,6 +228,33 @@ export default function Page() {
     }
   }
 
+  async function saveSalesforce(event: FormEvent) {
+    event.preventDefault();
+    setSfBusy(true);
+    setSfNote("");
+    try {
+      const response = await fetch("/api/salesforce-creds", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(sfForm),
+      });
+      const payload = (await response.json()) as SalesforceStatus & { error?: string };
+      if (!response.ok) {
+        setSfNote(payload.error || "Salesforce did not accept those credentials.");
+        return;
+      }
+      setSalesforce(payload);
+      setSfForm((current) => ({ ...current, password: "", token: "" }));
+      setSfNote(
+        payload.account ? `Saved. ${payload.account}.` : "Saved. Password not shown.",
+      );
+    } catch {
+      setSfNote("Could not reach the credential service.");
+    } finally {
+      setSfBusy(false);
+    }
+  }
+
   async function signIn(event: FormEvent) {
     event.preventDefault();
     setLoginBusy(true);
@@ -207,7 +285,10 @@ export default function Page() {
       await fetch("/api/logout", { method: "POST" });
     } finally {
       setSignedIn(false);
-      setJira({ configured: false, site: "", email: "", projectKey: "MER" });
+      setJira(EMPTY_JIRA);
+      setSalesforce(EMPTY_SALESFORCE);
+      setJiraForm({ site: "", email: "", token: "", projectKey: "MER" });
+      setSfForm({ username: "", password: "", token: "", loginHost: "login.salesforce.com" });
       setMessages([{ role: "agent", text: GREETING }]);
       setLoginBusy(false);
     }
@@ -218,10 +299,24 @@ export default function Page() {
     setJiraNote("");
     try {
       await fetch("/api/jira-creds", { method: "DELETE" });
-      setJira({ configured: false, site: "", email: "", projectKey: "MER" });
+      setJira(EMPTY_JIRA);
+      setJiraForm({ site: "", email: "", token: "", projectKey: "MER" });
       setJiraNote("Live Jira cleared. Dummy tickets still work.");
     } finally {
       setJiraBusy(false);
+    }
+  }
+
+  async function clearSalesforce() {
+    setSfBusy(true);
+    setSfNote("");
+    try {
+      await fetch("/api/salesforce-creds", { method: "DELETE" });
+      setSalesforce(EMPTY_SALESFORCE);
+      setSfForm({ username: "", password: "", token: "", loginHost: "login.salesforce.com" });
+      setSfNote("Live Salesforce cleared. Dummy tickets still work.");
+    } finally {
+      setSfBusy(false);
     }
   }
 
@@ -230,13 +325,12 @@ export default function Page() {
       <p className="kicker">Keyword router · no LLM per ticket</p>
       <h1>Meridian labeled cases</h1>
       <p className="lede">
-        Live Jira tickets are filed as customer bugs. The description stays the reporter’s
-        symptom. Meridian adds one MERIDIAN-PATH comment (RCA, why this path, recommended
-        engineer, steps) and a real-looking screenshot (500, NPE, 404, 401, TLS). Sign in, then
-        use the Eric chips: reset the env, then load Jira / Salesforce. Open{" "}
+        Live Jira and Salesforce tickets are filed as customer bugs. The description stays the
+        reporter’s symptom. Meridian adds one MERIDIAN-PATH comment and a screenshot. Sign in, then
+        Connect Jira or Connect Salesforce. Open{" "}
         <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
-        (same window). Labeled <strong>meridian-demo</strong>. Never
-        paste tokens in chat.
+        (same window). Labeled <strong>meridian-demo</strong>. Never paste tokens or passwords in
+        chat.
       </p>
       {signedIn ? (
         <p className="hint">
@@ -279,68 +373,127 @@ export default function Page() {
         </form>
       )}
       {signedIn ? (
-      <form className="creds" onSubmit={(event) => void saveJira(event)}>
-        <label>
-          Jira site
-          <input
-            value={jiraForm.site}
-            onChange={(event) => setJiraForm((current) => ({ ...current, site: event.target.value }))}
-            placeholder="https://your-site.atlassian.net"
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          Atlassian email
-          <input
-            value={jiraForm.email}
-            onChange={(event) => setJiraForm((current) => ({ ...current, email: event.target.value }))}
-            placeholder="you@company.com"
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          API token
-          <input
-            type="password"
-            value={jiraForm.token}
-            onChange={(event) => setJiraForm((current) => ({ ...current, token: event.target.value }))}
-            placeholder="Atlassian API token"
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          Project key
-          <input
-            value={jiraForm.projectKey}
-            onChange={(event) =>
-              setJiraForm((current) => ({ ...current, projectKey: event.target.value }))
-            }
-            placeholder="MER"
-            autoComplete="off"
-          />
-        </label>
-        <div className="creds-actions">
-          <button type="submit" disabled={jiraBusy}>
-            Connect Jira
-          </button>
-          {jira.configured ? (
-            <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
-              Clear
-            </button>
-          ) : null}
-          <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
-            {jira.configured
-              ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
-              : "Dummy Jira until you connect a site, email, and token here."}
-            {jiraNote ? ` ${jiraNote}` : ""}
-          </p>
-        </div>
-      </form>
+        <>
+          <form className="creds" onSubmit={(event) => void saveJira(event)}>
+            <label>
+              Jira site
+              <input
+                value={jiraForm.site}
+                onChange={(event) => setJiraForm((current) => ({ ...current, site: event.target.value }))}
+                placeholder="https://your-site.atlassian.net"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Atlassian email
+              <input
+                value={jiraForm.email}
+                onChange={(event) => setJiraForm((current) => ({ ...current, email: event.target.value }))}
+                placeholder="you@company.com"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              API token
+              <input
+                type="password"
+                value={jiraForm.token}
+                onChange={(event) => setJiraForm((current) => ({ ...current, token: event.target.value }))}
+                placeholder="Atlassian API token"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Project key
+              <input
+                value={jiraForm.projectKey}
+                onChange={(event) =>
+                  setJiraForm((current) => ({ ...current, projectKey: event.target.value }))
+                }
+                placeholder="MER"
+                autoComplete="off"
+              />
+            </label>
+            <div className="creds-actions">
+              <button type="submit" disabled={jiraBusy}>
+                Connect Jira
+              </button>
+              {jira.configured ? (
+                <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
+                  Clear
+                </button>
+              ) : null}
+              <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
+                {jira.configured
+                  ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
+                  : "Dummy Jira until you connect a site, email, and token here."}
+                {jiraNote ? ` ${jiraNote}` : ""}
+              </p>
+            </div>
+          </form>
+          <form className="creds" onSubmit={(event) => void saveSalesforce(event)}>
+            <label>
+              Salesforce username
+              <input
+                value={sfForm.username}
+                onChange={(event) => setSfForm((current) => ({ ...current, username: event.target.value }))}
+                placeholder="you@example.com"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                value={sfForm.password}
+                onChange={(event) => setSfForm((current) => ({ ...current, password: event.target.value }))}
+                placeholder="Salesforce password"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Security token
+              <input
+                type="password"
+                value={sfForm.token}
+                onChange={(event) => setSfForm((current) => ({ ...current, token: event.target.value }))}
+                placeholder="Salesforce security token"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Login host
+              <select
+                value={sfForm.loginHost}
+                onChange={(event) => setSfForm((current) => ({ ...current, loginHost: event.target.value }))}
+              >
+                <option value="login.salesforce.com">Production · login.salesforce.com</option>
+                <option value="test.salesforce.com">Sandbox · test.salesforce.com</option>
+              </select>
+            </label>
+            <div className="creds-actions">
+              <button type="submit" disabled={sfBusy}>
+                Connect Salesforce
+              </button>
+              {salesforce.configured ? (
+                <button type="button" disabled={sfBusy} onClick={() => void clearSalesforce()}>
+                  Clear
+                </button>
+              ) : null}
+              <p className={`saved${sfNote.includes("not accept") ? " fail" : ""}`}>
+                {salesforce.configured
+                  ? `Live Salesforce on ${salesforce.loginHost}${salesforce.account ? ` · ${salesforce.account}` : ""}`
+                  : "Dummy Salesforce until you connect a username, password, and token here."}
+                {sfNote ? ` ${sfNote}` : ""}
+              </p>
+            </div>
+          </form>
+        </>
       ) : null}
       <p className="hint">
-        Before a client demo: <code>{ERIC_DEMO_CHIPS[0]}</code>, then{" "}
-        <code>{ERIC_DEMO_CHIPS[3]}</code>. Same prompt again skips tickets that already
-        exist. Templates only — no model per ticket. Sign in first.
+        Before a client demo: <code>{CHIPS[0]}</code>, then <code>{CHIPS[1]}</code> or{" "}
+        <code>{CHIPS[4]}</code>. Same prompt again skips tickets that already exist. Templates only
+        — no model per ticket. Sign in first. Max 10 tickets.
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (
@@ -425,7 +578,7 @@ export default function Page() {
       </form>
       <p className="foot">
         Dummy tenant. Not affiliated with GaussIQ. Reset/seed only deletes labeled meridian-demo
-        records in this browser. Last open count: {lastMetrics ? String(lastMetrics.open ?? 0) : "—"}.
+        records for this visitor. Last open count: {lastMetrics ? String(lastMetrics.open ?? 0) : "—"}.
       </p>
     </main>
   );

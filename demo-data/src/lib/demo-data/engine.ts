@@ -1,7 +1,8 @@
-import { ensureCases, jiraMode, resetAll, resetLabeled, snapshotCounts } from "./adapters";
+import { ensureCases, jiraMode, resetAll, resetLabeled, salesforceMode, snapshotCounts } from "./adapters";
 import { generateCases } from "./factory";
 import { jiraLiveConfigured } from "./jira-live";
 import { LIVE_MAX_CASES } from "./jira-session";
+import { salesforceLiveConfigured } from "./salesforce-live";
 import { parseRequest, type ParsedRequest } from "./parse";
 import { clearOverlay, writeOverlay } from "./overlay";
 import { TICKET_PREVIEW_CAP, ticketsFromCases, type TicketPreview } from "./preview";
@@ -48,6 +49,7 @@ export type EngineResult = {
   wipe: Record<string, unknown>;
   errors: string[];
   live_jira: boolean;
+  live_salesforce: boolean;
   keys?: string[];
   projectKey?: string;
   cost: string;
@@ -92,6 +94,7 @@ function fail(params: {
     wipe: {},
     errors: [params.error],
     live_jira: String(mode).includes("jira-live"),
+    live_salesforce: String(mode).includes("salesforce-live"),
     keys: [],
     tickets: [],
     cost: costLine(params.count),
@@ -105,7 +108,7 @@ export async function runRequest(
   const spec = parsed ?? parseRequest(question);
   const intent = spec.intent;
   const adapterName = spec.adapter;
-  const extras = [...new Set(["comments", "log", "crm", "image", ...spec.extras])];
+  const extras = spec.extras.length ? [...spec.extras] : ["image"];
   const count = spec.count;
 
   if (intent === "reset") {
@@ -131,6 +134,7 @@ export async function runRequest(
         wipe,
         errors: [],
         live_jira: Object.values(wipe).some((item) => String(item.mode).includes("jira-live")),
+        live_salesforce: Object.values(wipe).some((item) => String(item.mode).includes("salesforce-live")),
         keys: [],
         tickets: [],
         cost: costLine(0),
@@ -193,9 +197,10 @@ export async function runRequest(
       }, 0);
     }
     for (const batch of batches) {
-      const batchCount = jiraLiveConfigured()
-        ? Math.min(batch.count, LIVE_MAX_CASES)
-        : batch.count;
+      const liveBatch =
+        (batch.adapter === "jira" && jiraLiveConfigured()) ||
+        (batch.adapter === "salesforce" && salesforceLiveConfigured());
+      const batchCount = liveBatch ? Math.min(batch.count, LIVE_MAX_CASES) : batch.count;
       const shaped = Boolean(
         batch.open_count ||
           batch.closed_count ||
@@ -224,9 +229,10 @@ export async function runRequest(
         liveIds,
         projectKey: result.projectKey,
       });
-      const preview =
-        String(result.mode || "").includes("jira-live")
-          ? shapedTickets.filter((ticket) => /^[A-Z][A-Z0-9]+-\d+$/.test(ticket.key))
+      const preview = String(result.mode || "").includes("jira-live")
+        ? shapedTickets.filter((ticket) => /^[A-Z][A-Z0-9]+-\d+$/.test(ticket.key))
+        : String(result.mode || "").includes("salesforce-live")
+          ? shapedTickets.filter((ticket) => /^\d{6,12}$/.test(ticket.key) || /^[a-zA-Z0-9]{15,18}$/.test(ticket.key))
           : shapedTickets;
       const take = Math.min(12, TICKET_PREVIEW_CAP - tickets.length);
       if (take > 0) tickets.push(...preview.slice(0, take));
@@ -236,7 +242,14 @@ export async function runRequest(
       failed += Number(result.failed || 0);
       errors.push(...(result.errors || []));
       keys.push(...(result.keys || []));
-      modes.push(result.mode || (batch.adapter === "jira" ? jiraMode() : `${batch.adapter}-fixture`));
+      modes.push(
+        result.mode ||
+          (batch.adapter === "jira"
+            ? jiraMode()
+            : batch.adapter === "salesforce"
+              ? salesforceMode()
+              : `${batch.adapter}-fixture`),
+      );
       batchResults.push({
         adapter: batch.adapter,
         mode: result.mode,
@@ -258,12 +271,26 @@ export async function runRequest(
     if (overlayTickets.length) await writeOverlay(overlayTickets);
     const snapshot = await snapshotCounts();
     const uniqueModes = [...new Set(modes)];
-    const liveAttempt = uniqueModes.some((mode) => mode.includes("jira-live"));
-    const liveKeysOk = keys.filter((key) => /^[A-Z][A-Z0-9]+-\d+$/.test(key));
-    if (liveAttempt && liveKeysOk.length === 0 && errors.length === 0) {
+    const liveJiraAttempt = uniqueModes.some((mode) => mode.includes("jira-live"));
+    const liveSfAttempt = uniqueModes.some((mode) => mode.includes("salesforce-live"));
+    const liveJiraKeys = keys.filter((key) => /^[A-Z][A-Z0-9]+-\d+$/.test(key));
+    const liveSfKeys = keys.filter(
+      (key) => /^\d{6,12}$/.test(key) || (/^[a-zA-Z0-9]{15,18}$/.test(key) && !/^[A-Z][A-Z0-9]+-\d+$/.test(key)),
+    );
+    if (liveJiraAttempt && liveJiraKeys.length === 0 && errors.length === 0) {
       errors.push("Live Jira created no issue keys. Token not shown.");
     }
-    const liveClaim = liveAttempt && liveKeysOk.length > 0 && failed === 0;
+    if (liveSfAttempt && liveSfKeys.length === 0 && errors.length === 0) {
+      errors.push("Live Salesforce created no Case numbers. Password not shown.");
+    }
+    const liveJiraClaim = liveJiraAttempt && liveJiraKeys.length > 0 && failed === 0;
+    const liveSfClaim = liveSfAttempt && liveSfKeys.length > 0 && failed === 0;
+    const liveKeysOk = [...(liveJiraAttempt ? liveJiraKeys : []), ...(liveSfAttempt ? liveSfKeys : [])];
+    const liveAttempt = liveJiraAttempt || liveSfAttempt;
+    const liveClaim =
+      failed === 0 &&
+      (!liveJiraAttempt || liveJiraClaim) &&
+      (!liveSfAttempt || liveSfClaim);
     return {
       ok: failed === 0 && (!liveAttempt || liveClaim),
       intent,
@@ -280,7 +307,8 @@ export async function runRequest(
       total: snapshot.total,
       wipe,
       errors: errors.slice(0, 8),
-      live_jira: liveClaim,
+      live_jira: liveJiraClaim,
+      live_salesforce: liveSfClaim,
       keys: liveAttempt ? liveKeysOk : keys,
       projectKey: batchResults.find((item) => item.projectKey)?.projectKey,
       tickets,
@@ -296,7 +324,12 @@ export async function runRequest(
       count,
       extras,
       error: error instanceof Error ? error.message : String(error),
-      mode: adapterName === "jira" ? jiraMode() : `${adapterName}-fixture`,
+      mode:
+        adapterName === "jira"
+          ? jiraMode()
+          : adapterName === "salesforce"
+            ? salesforceMode()
+            : `${adapterName}-fixture`,
     });
   }
 }

@@ -2,6 +2,8 @@ import { allowSameOriginWrite } from "@/lib/csrf";
 import { requestIsSignedIn } from "@/lib/desk-session";
 import { runWithJiraCreds } from "@/lib/demo-data/jira-live";
 import { loadJiraForLive } from "@/lib/demo-data/jira-session";
+import { runWithSalesforceCreds } from "@/lib/demo-data/salesforce-live";
+import { loadSalesforceForLive } from "@/lib/demo-data/salesforce-session";
 import { demoRequestMutates, route } from "@/lib/demo-data/router";
 import { allowChatBurst } from "@/lib/rate-limit";
 import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visitor";
@@ -45,8 +47,9 @@ export async function POST(request: Request) {
     );
   }
   const result = await runWithVisitor(visitor.id, async () => {
-    const creds = signedIn ? await loadJiraForLive() : null;
-    return runWithJiraCreds(creds, () => route(question));
+    const jira = signedIn ? await loadJiraForLive() : null;
+    const salesforce = signedIn ? await loadSalesforceForLive() : null;
+    return runWithJiraCreds(jira, () => runWithSalesforceCreds(salesforce, () => route(question)));
   });
   return jsonForVisitor(visitor, result);
 }
