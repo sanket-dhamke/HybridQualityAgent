@@ -67,22 +67,25 @@ export function parseSoapLogin(
   xml: string,
 ): { sessionId: string; instanceUrl: string; account: string } | { error: string } {
   const fault = xmlText(xml, "faultstring") || xmlText(xml, "exceptionMessage");
-  const code = xmlText(xml, "exceptionCode") || xmlText(xml, "faultcode");
-  const blob = `${code} ${fault}`;
+  const rawCode = xmlText(xml, "exceptionCode") || xmlText(xml, "faultcode");
+  const code = rawCode.replace(/^.*:/, "").trim();
   if (fault || code) {
-    if (/LOGIN_MUST_USE_SECURITY_TOKEN/i.test(blob)) {
+    if (/LOGIN_MUST_USE_SECURITY_TOKEN/i.test(code) || /LOGIN_MUST_USE_SECURITY_TOKEN/i.test(fault)) {
       return {
         error:
           "Salesforce requires a security token from this IP. Paste it in Security token only, not in Password. Password not shown.",
       };
     }
-    if (/INVALID_OPERATION_WITH_EXPIRED_PASSWORD|PASSWORD_LOCKOUT|LOCKED/i.test(blob)) {
+    if (
+      /INVALID_OPERATION_WITH_EXPIRED_PASSWORD|PASSWORD_LOCKOUT/i.test(code) ||
+      /INVALID_OPERATION_WITH_EXPIRED_PASSWORD|PASSWORD_LOCKOUT/i.test(fault)
+    ) {
       return { error: "Salesforce password is expired or locked. Reset it in Salesforce. Password not shown." };
     }
-    if (/INVALID_LOGIN/i.test(blob)) {
+    if (/INVALID_LOGIN/i.test(code) || /INVALID_LOGIN/i.test(fault)) {
       return {
         error:
-          "Salesforce INVALID_LOGIN. Use the Salesforce username, Salesforce password only, and security token. If production login is blocked, use My Domain. Password not shown.",
+          "Salesforce INVALID_LOGIN. Use the Salesforce username, Salesforce password only, and security token. Paste My Domain from the Salesforce URL if login.salesforce.com is blocked. Password not shown.",
       };
     }
     return { error: "Salesforce did not accept those credentials. Password not shown." };

@@ -97,4 +97,13 @@ test("soap login parser reads session and instance and maps faults without echoi
   assert.ok("error" in token);
   if (!("error" in token)) return;
   assert.match(token.error, /security token/);
+
+  const lockedWording = parseSoapLogin(
+    "<Envelope><Body><Fault><exceptionCode>INVALID_LOGIN</exceptionCode><faultstring>INVALID_LOGIN: Invalid username, password, security token; or user locked out.</faultstring></Fault></Body></Envelope>",
+  );
+  assert.ok("error" in lockedWording);
+  if (!("error" in lockedWording)) return;
+  assert.match(lockedWording.error, /INVALID_LOGIN/);
+  assert.doesNotMatch(lockedWording.error, /expired or locked/);
+  assert.doesNotMatch(lockedWording.error, /user locked out/);
 });
