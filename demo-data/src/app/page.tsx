@@ -509,7 +509,10 @@ export default function Page() {
                   onChange={(event) =>
                     setSfForm((current) => ({
                       ...current,
-                      username: event.target.value.toLowerCase() === "admin" ? "" : event.target.value,
+                      username:
+                        event.target.value.trim().toLowerCase() === "admin"
+                          ? ""
+                          : event.target.value,
                     }))
                   }
                   placeholder="you@example.com"
