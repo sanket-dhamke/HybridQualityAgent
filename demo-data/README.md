@@ -45,7 +45,8 @@ forms. The Connect chip then uses those sealed Postgres creds for that visitor.
 Username, password, API token, and security token never go in git, compiled UI
 defaults, or bound app secrets. Edit a card only to switch tokens. Jira site
 must be `https` on `atlassian.net`. Salesforce SOAP login needs username,
-password, optional security token, and production or sandbox login host. Reset
+password, optional security token, and a login host the visitor pastes
+(login.salesforce.com, test.salesforce.com, or a My Domain host). Reset
 only deletes labeled `meridian-demo` records for this visitor.
 
 ## Live vs fixture

@@ -151,7 +151,9 @@ export default function Page() {
         setSalesforce(status);
         setSfForm((current) => ({
           ...current,
-          username: status.username && status.username.toLowerCase() !== "admin" ? status.username : "",
+          username: "",
+          password: "",
+          token: "",
           loginHost: status.loginHost || current.loginHost,
         }));
       })
@@ -269,7 +271,7 @@ export default function Page() {
         return;
       }
       setSalesforce(payload);
-      setSfForm((current) => ({ ...current, password: "", token: "" }));
+      setSfForm((current) => ({ ...current, username: "", password: "", token: "" }));
       setSfNote(
         payload.account ? `Saved. ${payload.account}.` : "Saved. Password not shown.",
       );
@@ -497,8 +499,10 @@ export default function Page() {
           <section className="connect-card" id="connect-salesforce">
             <h2>Connect Salesforce</h2>
             <p className="connect-help">
-              Paste Salesforce username, password, and security token once. Production or sandbox.
-              Not the app admin login. Later, Connect uses the sealed copy.
+              Paste Salesforce username, Salesforce password, security token, and login host once.
+              Password is not the app admin login and not the token. Login host is
+              login.salesforce.com, test.salesforce.com, or the My Domain host from your Salesforce
+              URL. Later, Connect uses the sealed copy.
             </p>
             <form className="creds" onSubmit={(event) => void saveSalesforce(event)} autoComplete="off">
               <label>
@@ -550,15 +554,18 @@ export default function Page() {
                 />
               </label>
               <label>
-                Login host
-                <select
+                Login host / My Domain
+                <input
                   name="salesforce-login-host"
                   value={sfForm.loginHost}
-                  onChange={(event) => setSfForm((current) => ({ ...current, loginHost: event.target.value }))}
-                >
-                  <option value="login.salesforce.com">Production · login.salesforce.com</option>
-                  <option value="test.salesforce.com">Sandbox · test.salesforce.com</option>
-                </select>
+                  onChange={(event) =>
+                    setSfForm((current) => ({ ...current, loginHost: event.target.value }))
+                  }
+                  placeholder="login.salesforce.com or your-domain.my.salesforce.com"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
               </label>
               <div className="creds-actions">
                 <button type="submit" disabled={sfBusy}>
@@ -569,7 +576,7 @@ export default function Page() {
                     Clear
                   </button>
                 ) : null}
-                <p className={`saved${sfNote.includes("not accept") ? " fail" : ""}`}>
+                <p className={`saved${!salesforce.configured && sfNote ? " fail" : ""}`}>
                   {salesforce.configured
                     ? `Live Salesforce on ${salesforce.loginHost}${salesforce.account ? ` · ${salesforce.account}` : ""}`
                     : "Dummy Salesforce until you connect a username, password, and token here."}
