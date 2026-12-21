@@ -6,6 +6,7 @@ import {
   parseSoapLogin,
   SF_LOGIN_PRODUCTION,
   SF_LOGIN_SANDBOX,
+  soapLoginPasswords,
 } from "./salesforce-soap.ts";
 
 test("login host allows production, sandbox, or a pasted My Domain", () => {
@@ -88,7 +89,7 @@ test("soap login parser reads session and instance and maps faults without echoi
   assert.ok("error" in invalid);
   if (!("error" in invalid)) return;
   assert.match(invalid.error, /INVALID_LOGIN/);
-  assert.match(invalid.error, /My Domain/);
+  assert.match(invalid.error, /Invalid Password/);
   assert.doesNotMatch(invalid.error, /secret-password/);
 
   const token = parseSoapLogin(
@@ -106,4 +107,10 @@ test("soap login parser reads session and instance and maps faults without echoi
   assert.match(lockedWording.error, /INVALID_LOGIN/);
   assert.doesNotMatch(lockedWording.error, /expired or locked/);
   assert.doesNotMatch(lockedWording.error, /user locked out/);
+});
+
+test("soap login tries password plus token then password only", () => {
+  assert.deepEqual(soapLoginPasswords("secret", "tok"), ["secrettok", "secret"]);
+  assert.deepEqual(soapLoginPasswords("secret", ""), ["secret"]);
+  assert.deepEqual(soapLoginPasswords("secrettok", "tok"), ["secrettoktok", "secrettok", "secret"]);
 });

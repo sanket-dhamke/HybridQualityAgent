@@ -8,7 +8,12 @@ import {
   saveSalesforceCaseRow,
   type VisitorSalesforce,
 } from "./salesforce-session";
-import { parseSoapLogin, xmlEscape } from "./salesforce-soap";
+import {
+  parseSoapLogin,
+  soapLoginErrorIsInvalidLogin,
+  soapLoginPasswords,
+  xmlEscape,
+} from "./salesforce-soap";
 
 const TIMEOUT_MS = 20_000;
 const API = "/services/data/v59.0";
@@ -69,43 +74,55 @@ function sfStatus(item: GeneratedCase): string {
   return item.status === "In Progress" ? "Working" : "New";
 }
 
-async function soapLogin(): Promise<{ instanceUrl: string; sessionId: string; account: string }> {
-  const store = liveStore();
-  if (!store) throw new Error("Connect Salesforce first. Password not shown.");
-  if (store.session) return store.session;
-  const { username, password, token, loginHost } = store.creds;
-  const envelope =
+function soapLoginEnvelope(username: string, secret: string): string {
+  return (
     `<?xml version="1.0" encoding="utf-8"?>` +
     `<env:Envelope xmlns:xsd="http://www.w3.org/2001/XMLSchema" ` +
     `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ` +
     `xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">` +
     `<env:Body><n1:login xmlns:n1="urn:partner.soap.sforce.com">` +
     `<n1:username>${xmlEscape(username)}</n1:username>` +
-    `<n1:password>${xmlEscape(password + token)}</n1:password>` +
-    `</n1:login></env:Body></env:Envelope>`;
+    `<n1:password>${xmlEscape(secret)}</n1:password>` +
+    `</n1:login></env:Body></env:Envelope>`
+  );
+}
+
+async function soapLogin(): Promise<{ instanceUrl: string; sessionId: string; account: string }> {
+  const store = liveStore();
+  if (!store) throw new Error("Connect Salesforce first. Password not shown.");
+  if (store.session) return store.session;
+  const { username, password, token, loginHost } = store.creds;
   const url = `https://${loginHost}/services/Soap/u/59.0`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/xml; charset=UTF-8",
-        SOAPAction: "login",
-        "User-Agent": "HybridQualityAgent-demo-data",
-      },
-      body: envelope,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
-    });
-  } catch (error) {
-    const name = error instanceof Error ? error.constructor.name : "Error";
-    throw new Error(`Salesforce is not reachable (${name}). Password not shown.`);
+  const secrets = soapLoginPasswords(password, token);
+  let lastError = "Salesforce did not accept those credentials. Password not shown.";
+  for (const secret of secrets) {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/xml; charset=UTF-8",
+          SOAPAction: "login",
+          "User-Agent": "HybridQualityAgent-demo-data",
+        },
+        body: soapLoginEnvelope(username, secret),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        cache: "no-store",
+      });
+    } catch (error) {
+      const name = error instanceof Error ? error.constructor.name : "Error";
+      throw new Error(`Salesforce is not reachable (${name}). Password not shown.`);
+    }
+    const xml = await response.text();
+    const parsed = parseSoapLogin(xml);
+    if (!("error" in parsed)) {
+      store.session = parsed;
+      return parsed;
+    }
+    lastError = parsed.error;
+    if (!soapLoginErrorIsInvalidLogin(parsed.error)) throw new Error(parsed.error);
   }
-  const xml = await response.text();
-  const parsed = parseSoapLogin(xml);
-  if ("error" in parsed) throw new Error(parsed.error);
-  store.session = parsed;
-  return parsed;
+  throw new Error(lastError);
 }
 
 async function rest(

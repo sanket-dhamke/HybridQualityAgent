@@ -48,6 +48,30 @@ export function parseSalesforceInput(body: {
   return { username, password, token, loginHost };
 }
 
+/** SOAP login password is password+token. Also try password only — extra token is Invalid Password. */
+export function soapLoginPasswords(password: string, token: string): string[] {
+  const pass = String(password ?? "");
+  const tok = String(token ?? "").trim();
+  const out: string[] = [];
+  const push = (value: string) => {
+    if (value !== "" && !out.includes(value)) out.push(value);
+  };
+  if (tok) {
+    push(pass + tok);
+    push(pass);
+    if (pass.endsWith(tok) && pass.length > tok.length) {
+      push(pass.slice(0, -tok.length));
+    }
+  } else {
+    push(pass);
+  }
+  return out;
+}
+
+export function soapLoginErrorIsInvalidLogin(message: string): boolean {
+  return /INVALID_LOGIN/i.test(message);
+}
+
 function xmlText(xml: string, tag: string): string {
   const pattern = new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, "i");
   const match = xml.match(pattern);
@@ -85,7 +109,7 @@ export function parseSoapLogin(
     if (/INVALID_LOGIN/i.test(code) || /INVALID_LOGIN/i.test(fault)) {
       return {
         error:
-          "Salesforce INVALID_LOGIN. Use the Salesforce username, Salesforce password only, and security token. Paste My Domain from the Salesforce URL if login.salesforce.com is blocked. Password not shown.",
+          "Salesforce INVALID_LOGIN (Invalid Password). Type the Salesforce password only — do not glue the token onto it. Reset the security token after a password change. Password not shown.",
       };
     }
     return { error: "Salesforce did not accept those credentials. Password not shown." };
