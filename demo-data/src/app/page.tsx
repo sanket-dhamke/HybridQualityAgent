@@ -279,6 +279,9 @@ export default function Page() {
       });
       const payload = (await response.json()) as SalesforceStatus & { error?: string };
       if (!response.ok) {
+        if (payload.loginHost) {
+          setSfForm((current) => ({ ...current, loginHost: payload.loginHost }));
+        }
         setSfNote(payload.error || "Salesforce did not accept those credentials.");
         return;
       }
@@ -513,8 +516,10 @@ export default function Page() {
             <p className="connect-help">
               Paste Salesforce username, Salesforce password, security token, and login host once.
               Password is not the app admin login and not the token. Login host is
-              login.salesforce.com, test.salesforce.com, or the My Domain host from your Salesforce
-              URL. Later, Connect uses the sealed copy.
+              login.salesforce.com, test.salesforce.com, or My Domain from Setup
+              (your-domain.my.salesforce.com). Do not paste the Lightning address bar
+              (*.lightning.force.com) — that is the UI, not SOAP login. Later, Connect uses the
+              sealed copy.
             </p>
             <form className="creds" onSubmit={(event) => void saveSalesforce(event)} autoComplete="off">
               <label>
@@ -573,7 +578,7 @@ export default function Page() {
                   onChange={(event) =>
                     setSfForm((current) => ({ ...current, loginHost: event.target.value }))
                   }
-                  placeholder="login.salesforce.com or your-domain.my.salesforce.com"
+                  placeholder="your-domain.my.salesforce.com"
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}

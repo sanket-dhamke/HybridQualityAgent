@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  explainSalesforceLoginHost,
   normalizeSalesforceLoginHost,
+  parseSalesforceHostError,
   parseSalesforceInput,
   parseSoapLogin,
+  salesforceLoginHostLooksLikeLightning,
   SF_LOGIN_PRODUCTION,
   SF_LOGIN_SANDBOX,
   soapLoginPasswords,
@@ -33,6 +36,23 @@ test("login host allows production, sandbox, or a pasted My Domain", () => {
   );
   assert.equal(normalizeSalesforceLoginHost("evil.example.com"), "");
   assert.equal(normalizeSalesforceLoginHost("login.salesforce.com.evil.example"), "");
+  assert.equal(
+    normalizeSalesforceLoginHost("https://example.lightning.force.com/lightning/page/home"),
+    "example.my.salesforce.com",
+  );
+  assert.equal(normalizeSalesforceLoginHost("foo.bar.lightning.force.com"), "");
+  assert.equal(salesforceLoginHostLooksLikeLightning("example.lightning.force.com"), true);
+  assert.equal(salesforceLoginHostLooksLikeLightning("example.my.salesforce.com"), false);
+  assert.match(
+    String(parseSalesforceHostError("foo.bar.lightning.force.com")),
+    /Lightning UI host/,
+  );
+  assert.equal(parseSalesforceHostError("example.lightning.force.com"), null);
+  assert.match(
+    explainSalesforceLoginHost("example.lightning.force.com", "example.my.salesforce.com"),
+    /example\.my\.salesforce\.com/,
+  );
+  assert.equal(explainSalesforceLoginHost("example.my.salesforce.com", "example.my.salesforce.com"), "");
 });
 
 test("salesforce form requires username and password and never invents them", () => {
@@ -98,6 +118,12 @@ test("soap login parser reads session and instance and maps faults without echoi
   assert.ok("error" in token);
   if (!("error" in token)) return;
   assert.match(token.error, /security token/);
+
+  const html = parseSoapLogin("<!doctype html><html><body>Lightning</body></html>");
+  assert.ok("error" in html);
+  if (!("error" in html)) return;
+  assert.match(html.error, /not answer Salesforce SOAP login/);
+  assert.match(html.error, /lightning\.force\.com/);
 
   const lockedWording = parseSoapLogin(
     "<Envelope><Body><Fault><exceptionCode>INVALID_LOGIN</exceptionCode><faultstring>INVALID_LOGIN: Invalid username, password, security token; or user locked out.</faultstring></Fault></Body></Envelope>",

@@ -8,6 +8,7 @@ import {
   publicSalesforceStatus,
   saveVisitorSalesforce,
 } from "@/lib/demo-data/salesforce-session";
+import { explainSalesforceLoginHost, parseSalesforceHostError } from "@/lib/demo-data/salesforce-soap";
 import { jsonForVisitor, runWithVisitor, visitorFromRequest } from "@/lib/visitor";
 
 export const dynamic = "force-dynamic";
@@ -45,12 +46,14 @@ export async function POST(request: Request) {
   } catch {
     return jsonForVisitor(visitor, { error: "Send JSON credentials." }, { status: 400 });
   }
-  const parsed = parseSalesforceInput((body || {}) as Record<string, string>);
+  const posted = (body || {}) as Record<string, string>;
+  const parsed = parseSalesforceInput(posted);
   if (!parsed) {
     return jsonForVisitor(
       visitor,
       {
         error:
+          parseSalesforceHostError(String(posted.loginHost || "")) ||
           "Need a Salesforce username, password, and login host (login.salesforce.com, test.salesforce.com, or a pasted My Domain host).",
       },
       { status: 400 },
@@ -60,7 +63,11 @@ export async function POST(request: Request) {
     runWithSalesforceCreds(parsed, async () => {
       const verify = await verifySalesforceLive();
       if (!verify.ok) {
-        return { error: verify.error || "Salesforce did not accept those credentials. Password not shown." };
+        return {
+          error:
+            `${verify.error || "Salesforce did not accept those credentials. Password not shown."}${explainSalesforceLoginHost(String(posted.loginHost || ""), parsed.loginHost)}`,
+          loginHost: parsed.loginHost,
+        };
       }
       await saveVisitorSalesforce(parsed);
       return {

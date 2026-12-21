@@ -14,12 +14,21 @@ const SANDBOX_MY_DOMAIN = new RegExp(`^${SUB}(?:--${SUB})?\\.sandbox\\.my\\.sale
 const LIGHTNING = new RegExp(`^(${SUB})\\.lightning\\.force\\.com$`);
 const SANDBOX_LIGHTNING = new RegExp(`^(${SUB}(?:--${SUB})?)\\.sandbox\\.lightning\\.force\\.com$`);
 
-export function normalizeSalesforceLoginHost(raw: string): string {
-  const text = String(raw || "")
+function hostText(raw: string): string {
+  return String(raw || "")
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
+    .replace(/[?#].*$/, "")
     .replace(/\/.*$/, "");
+}
+
+export function salesforceLoginHostLooksLikeLightning(raw: string): boolean {
+  return /\.lightning\.force\.com$/.test(hostText(raw));
+}
+
+export function normalizeSalesforceLoginHost(raw: string): string {
+  const text = hostText(raw);
   if (!text || text === "production" || text === "login" || text === SF_LOGIN_PRODUCTION) {
     return SF_LOGIN_PRODUCTION;
   }
@@ -32,6 +41,22 @@ export function normalizeSalesforceLoginHost(raw: string): string {
   if (lightning) return `${lightning[1]}.my.salesforce.com`;
   if (MY_DOMAIN.test(text) || SANDBOX_MY_DOMAIN.test(text)) return text;
   return "";
+}
+
+/** Lightning address-bar hosts are the UI, not Partner SOAP login. */
+export function explainSalesforceLoginHost(raw: string, mapped: string): string {
+  if (!salesforceLoginHostLooksLikeLightning(raw)) return "";
+  if (mapped) {
+    return ` SOAP login uses ${mapped}, not a Lightning UI host. Paste My Domain from Setup (*.my.salesforce.com).`;
+  }
+  return " That is a Lightning UI host, not SOAP login. Paste My Domain from Setup (*.my.salesforce.com), not the address bar.";
+}
+
+export function parseSalesforceHostError(raw: string): string | null {
+  if (normalizeSalesforceLoginHost(raw)) return null;
+  if (!hostText(raw)) return null;
+  if (!salesforceLoginHostLooksLikeLightning(raw) && !/lightning/i.test(String(raw || ""))) return null;
+  return "That is a Lightning UI host, not SOAP login. Paste the My Domain host from Setup (your-domain.my.salesforce.com), not the browser address bar. Password not shown.";
 }
 
 export function parseSalesforceInput(body: {
@@ -89,6 +114,12 @@ export function xmlEscape(value: string): string {
 export function parseSoapLogin(
   xml: string,
 ): { sessionId: string; instanceUrl: string; account: string } | { error: string } {
+  if (!/<(?:\w+:)?(?:Envelope|loginResponse|Fault|exceptionCode|faultstring)\b/i.test(String(xml || ""))) {
+    return {
+      error:
+        "That login host did not answer Salesforce SOAP login. Paste My Domain (*.my.salesforce.com) from Setup, not a Lightning UI host (*.lightning.force.com). Password not shown.",
+    };
+  }
   const fault = xmlText(xml, "faultstring") || xmlText(xml, "exceptionMessage");
   const rawCode = xmlText(xml, "exceptionCode") || xmlText(xml, "faultcode");
   const code = rawCode.replace(/^.*:/, "").trim();
