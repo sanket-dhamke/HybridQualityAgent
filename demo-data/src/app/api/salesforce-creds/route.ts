@@ -49,7 +49,10 @@ export async function POST(request: Request) {
   if (!parsed) {
     return jsonForVisitor(
       visitor,
-      { error: "Need a Salesforce username, password, and login host (production or sandbox)." },
+      {
+        error:
+          "Need a Salesforce username, password, and login host (login.salesforce.com, test.salesforce.com, or a pasted My Domain host).",
+      },
       { status: 400 },
     );
   }

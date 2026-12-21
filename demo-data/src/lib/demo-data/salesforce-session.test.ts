@@ -8,13 +8,30 @@ import {
   SF_LOGIN_SANDBOX,
 } from "./salesforce-soap.ts";
 
-test("login host only allows production or sandbox", () => {
+test("login host allows production, sandbox, or a pasted My Domain", () => {
   assert.equal(normalizeSalesforceLoginHost(""), SF_LOGIN_PRODUCTION);
   assert.equal(normalizeSalesforceLoginHost("production"), SF_LOGIN_PRODUCTION);
   assert.equal(normalizeSalesforceLoginHost("https://login.salesforce.com/"), SF_LOGIN_PRODUCTION);
   assert.equal(normalizeSalesforceLoginHost("sandbox"), SF_LOGIN_SANDBOX);
   assert.equal(normalizeSalesforceLoginHost("test.salesforce.com"), SF_LOGIN_SANDBOX);
+  assert.equal(
+    normalizeSalesforceLoginHost("https://example.my.salesforce.com/lightning/r/Case/view"),
+    "example.my.salesforce.com",
+  );
+  assert.equal(
+    normalizeSalesforceLoginHost("example.lightning.force.com"),
+    "example.my.salesforce.com",
+  );
+  assert.equal(
+    normalizeSalesforceLoginHost("example--qa.sandbox.my.salesforce.com"),
+    "example--qa.sandbox.my.salesforce.com",
+  );
+  assert.equal(
+    normalizeSalesforceLoginHost("example--qa.sandbox.lightning.force.com"),
+    "example--qa.sandbox.my.salesforce.com",
+  );
   assert.equal(normalizeSalesforceLoginHost("evil.example.com"), "");
+  assert.equal(normalizeSalesforceLoginHost("login.salesforce.com.evil.example"), "");
 });
 
 test("salesforce form requires username and password and never invents them", () => {
@@ -30,9 +47,17 @@ test("salesforce form requires username and password and never invents them", ()
   assert.ok(parsed);
   assert.equal(parsed?.username, "user@example.com");
   assert.equal(parsed?.loginHost, SF_LOGIN_PRODUCTION);
+  assert.equal(
+    parseSalesforceInput({
+      username: "user@example.com",
+      password: "example-pass",
+      loginHost: "not-a-salesforce-host",
+    }),
+    null,
+  );
 });
 
-test("soap login parser reads session and instance and hides faults", () => {
+test("soap login parser reads session and instance and maps faults without echoing secrets", () => {
   const xml = [
     '<?xml version="1.0"?>',
     '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">',
@@ -49,11 +74,27 @@ test("soap login parser reads session and instance and hides faults", () => {
   assert.equal(parsed.instanceUrl, "https://example.my.salesforce.com");
   assert.equal(parsed.account, "Demo User");
 
-  const fault = parseSoapLogin(
+  const unknown = parseSoapLogin(
     "<Envelope><Body><Fault><faultstring>Invalid password</faultstring></Fault></Body></Envelope>",
   );
-  assert.ok("error" in fault);
-  if (!("error" in fault)) return;
-  assert.match(fault.error, /did not accept/);
-  assert.doesNotMatch(fault.error, /Invalid password/);
+  assert.ok("error" in unknown);
+  if (!("error" in unknown)) return;
+  assert.match(unknown.error, /did not accept/);
+  assert.doesNotMatch(unknown.error, /Invalid password/);
+
+  const invalid = parseSoapLogin(
+    "<Envelope><Body><Fault><exceptionCode>INVALID_LOGIN</exceptionCode><exceptionMessage>secret-password</exceptionMessage></Fault></Body></Envelope>",
+  );
+  assert.ok("error" in invalid);
+  if (!("error" in invalid)) return;
+  assert.match(invalid.error, /INVALID_LOGIN/);
+  assert.match(invalid.error, /My Domain/);
+  assert.doesNotMatch(invalid.error, /secret-password/);
+
+  const token = parseSoapLogin(
+    "<Envelope><Body><Fault><exceptionCode>LOGIN_MUST_USE_SECURITY_TOKEN</exceptionCode></Fault></Body></Envelope>",
+  );
+  assert.ok("error" in token);
+  if (!("error" in token)) return;
+  assert.match(token.error, /security token/);
 });
