@@ -8,18 +8,29 @@ export type VisitorSalesforce = {
   loginHost: string;
 };
 
+const SUB = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const MY_DOMAIN = new RegExp(`^${SUB}\\.my\\.salesforce\\.com$`);
+const SANDBOX_MY_DOMAIN = new RegExp(`^${SUB}(?:--${SUB})?\\.sandbox\\.my\\.salesforce\\.com$`);
+const LIGHTNING = new RegExp(`^(${SUB})\\.lightning\\.force\\.com$`);
+const SANDBOX_LIGHTNING = new RegExp(`^(${SUB}(?:--${SUB})?)\\.sandbox\\.lightning\\.force\\.com$`);
+
 export function normalizeSalesforceLoginHost(raw: string): string {
   const text = String(raw || "")
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
-    .replace(/\/+$/, "");
+    .replace(/\/.*$/, "");
   if (!text || text === "production" || text === "login" || text === SF_LOGIN_PRODUCTION) {
     return SF_LOGIN_PRODUCTION;
   }
   if (text === "sandbox" || text === "test" || text === SF_LOGIN_SANDBOX) {
     return SF_LOGIN_SANDBOX;
   }
+  const sandboxLightning = text.match(SANDBOX_LIGHTNING);
+  if (sandboxLightning) return `${sandboxLightning[1]}.sandbox.my.salesforce.com`;
+  const lightning = text.match(LIGHTNING);
+  if (lightning) return `${lightning[1]}.my.salesforce.com`;
+  if (MY_DOMAIN.test(text) || SANDBOX_MY_DOMAIN.test(text)) return text;
   return "";
 }
 
@@ -56,7 +67,24 @@ export function parseSoapLogin(
   xml: string,
 ): { sessionId: string; instanceUrl: string; account: string } | { error: string } {
   const fault = xmlText(xml, "faultstring") || xmlText(xml, "exceptionMessage");
-  if (fault) {
+  const code = xmlText(xml, "exceptionCode") || xmlText(xml, "faultcode");
+  const blob = `${code} ${fault}`;
+  if (fault || code) {
+    if (/LOGIN_MUST_USE_SECURITY_TOKEN/i.test(blob)) {
+      return {
+        error:
+          "Salesforce requires a security token from this IP. Paste it in Security token only, not in Password. Password not shown.",
+      };
+    }
+    if (/INVALID_OPERATION_WITH_EXPIRED_PASSWORD|PASSWORD_LOCKOUT|LOCKED/i.test(blob)) {
+      return { error: "Salesforce password is expired or locked. Reset it in Salesforce. Password not shown." };
+    }
+    if (/INVALID_LOGIN/i.test(blob)) {
+      return {
+        error:
+          "Salesforce INVALID_LOGIN. Use the Salesforce username, Salesforce password only, and security token. If production login is blocked, use My Domain. Password not shown.",
+      };
+    }
     return { error: "Salesforce did not accept those credentials. Password not shown." };
   }
   const sessionId = xmlText(xml, "sessionId");
