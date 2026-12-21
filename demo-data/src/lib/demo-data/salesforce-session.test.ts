@@ -109,8 +109,8 @@ test("soap login parser reads session and instance and maps faults without echoi
   assert.doesNotMatch(lockedWording.error, /user locked out/);
 });
 
-test("soap login tries password plus token then password only", () => {
-  assert.deepEqual(soapLoginPasswords("secret", "tok"), ["secrettok", "secret"]);
+test("soap login sends password plus token and does not retry password-only", () => {
+  assert.deepEqual(soapLoginPasswords("secret", "tok"), ["secrettok"]);
   assert.deepEqual(soapLoginPasswords("secret", ""), ["secret"]);
-  assert.deepEqual(soapLoginPasswords("secrettok", "tok"), ["secrettoktok", "secrettok", "secret"]);
+  assert.deepEqual(soapLoginPasswords("secrettok", "tok"), ["secrettoktok", "secrettok"]);
 });

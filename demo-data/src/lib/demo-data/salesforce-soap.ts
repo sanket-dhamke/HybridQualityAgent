@@ -48,7 +48,7 @@ export function parseSalesforceInput(body: {
   return { username, password, token, loginHost };
 }
 
-/** SOAP login password is password+token. Also try password only — extra token is Invalid Password. */
+/** SOAP login password is password+token. Do not retry password-only when a token was pasted. */
 export function soapLoginPasswords(password: string, token: string): string[] {
   const pass = String(password ?? "");
   const tok = String(token ?? "").trim();
@@ -58,9 +58,8 @@ export function soapLoginPasswords(password: string, token: string): string[] {
   };
   if (tok) {
     push(pass + tok);
-    push(pass);
     if (pass.endsWith(tok) && pass.length > tok.length) {
-      push(pass.slice(0, -tok.length));
+      push(pass);
     }
   } else {
     push(pass);
