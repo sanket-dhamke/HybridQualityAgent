@@ -151,9 +151,6 @@ export default function Page() {
         setSalesforce(status);
         setSfForm((current) => ({
           ...current,
-          username: "",
-          password: "",
-          token: "",
           loginHost: status.loginHost || current.loginHost,
         }));
       })
@@ -257,13 +254,28 @@ export default function Page() {
 
   async function saveSalesforce(event: FormEvent) {
     event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const posted = new FormData(form);
+    const body = {
+      username: String(posted.get("salesforce-username") || "").trim(),
+      password: String(posted.get("salesforce-password") || ""),
+      token: String(posted.get("salesforce-security-token") || "").trim(),
+      loginHost: String(posted.get("salesforce-login-host") || "").trim(),
+    };
     setSfBusy(true);
     setSfNote("");
+    if (!body.token) {
+      setSfNote(
+        "Salesforce requires a security token from this IP. Click Security token, paste the current token, then Connect. Password not shown.",
+      );
+      setSfBusy(false);
+      return;
+    }
     try {
       const response = await fetch("/api/salesforce-creds", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(sfForm),
+        body: JSON.stringify(body),
       });
       const payload = (await response.json()) as SalesforceStatus & { error?: string };
       if (!response.ok) {
