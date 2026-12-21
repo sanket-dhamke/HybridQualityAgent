@@ -112,7 +112,7 @@ export function generateCases(
     evidenceOpen?: number;
   },
 ): GeneratedCase[] {
-  const extraList = [...new Set([...(extras || []), "comments", "log", "crm", "image"])];
+  const extraList = [...new Set(extras && extras.length ? extras : ["image"])];
   const openN = Number(options?.openCount || 0);
   const closedN = Number(options?.closedCount || 0);
   let total = Math.trunc(count);

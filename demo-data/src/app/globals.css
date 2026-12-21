@@ -64,7 +64,8 @@ h1 {
   font-size: 12px;
   font-weight: 600;
 }
-.creds input {
+.creds input,
+.creds select {
   font: inherit;
   background: var(--panel);
   color: var(--ink);

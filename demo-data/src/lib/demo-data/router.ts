@@ -55,21 +55,22 @@ const DEMO_DATA_RULES: Rule[] = [
       "jira like cases",
       "create cases with comments",
       "create jira-like",
-      "load jira simple 10",
-      "load jira complex 10",
-      "load jira and salesforce ingestion",
-      "ten engineers",
+      "load jira 3",
+      "load jira 6",
+      "load jira 10",
+      "load salesforce 3",
+      "load salesforce 6",
+      "load salesforce 10",
     ],
     regex: [
-      /\bcreate\s+\d+\s+(?:jira[- ]like\s+|salesforce\s+|sfdc\s+|sap\s+|servicenow\s+|zendesk\s+)?(?:cases?|tickets?|incidents?)\b/i,
+      /\bcreate\s+\d+\s+(?:jira[- ]like\s+|salesforce\s+|sfdc\s+)?(?:cases?|tickets?|incidents?)\b/i,
       /\bcreate\s+\d+\s+.+\b(?:cases?|tickets?|incidents?)\b/i,
       /\bmake\s+\d+\s+(?:cases?|tickets?|incidents?)\b/i,
       /\bgenerate\s+\d+\s+(?:cases?|tickets?|incidents?)\b/i,
       /\bload\s+jira\b/i,
-      /\bingestion\b/i,
-      /\b\d+\s+engineers?\b/i,
-      /\d+\s+(?:sap|jira|salesforce|sfdc|servicenow|service\s*now|zendesk)/i,
-      /\b(?:cases?|tickets?|incidents?)\s+creation\b/i,
+      /\bload\s+salesforce\b/i,
+      /\d+\s+(?:jira|salesforce|sfdc)/i,
+      /\b(?:cases?|tickets?)\s+creation\b/i,
     ],
   },
 ];
@@ -102,9 +103,9 @@ export function demoRequestMutates(question: string): boolean {
 
 export function fallback(question: string): ChatResult {
   const lines = [
-    "This is the Meridian demo-data agent. Signed-in users create, seed, or reset " +
-      "labeled demo tickets for Jira, Salesforce, SAP, ServiceNow, and Zendesk. " +
-      "Public chat stays dummy fixtures only and never calls live Jira. " +
+    "This is the Meridian demo-data agent. Signed-in users create or reset " +
+      "labeled demo tickets for Jira and Salesforce. " +
+      "Public chat stays dummy fixtures only and never calls live Jira or Salesforce. " +
       "Ask in any wording. It does not run UI catalog steps or Playwright.",
     "",
     "Examples:",

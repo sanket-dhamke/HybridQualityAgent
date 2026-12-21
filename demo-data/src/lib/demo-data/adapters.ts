@@ -6,6 +6,12 @@ import {
   liveReset,
   liveSearch,
 } from "./jira-live";
+import {
+  liveEnsureSalesforce,
+  liveResetSalesforce,
+  liveSalesforceCounts,
+  salesforceLiveConfigured,
+} from "./salesforce-live";
 import { loadRecords, saveRecords, type DemoRecord } from "./store";
 
 export type AdapterResult = {
@@ -301,16 +307,32 @@ export async function resetLabeled(adapter: AdapterName): Promise<ResetResult> {
   const disk = {
     deleted: rows.length - kept.length,
     remaining_labeled: 0,
-    mode: adapter === "jira" ? "jira-fixture" : `${adapter}-fixture`,
+    mode:
+      adapter === "jira"
+        ? "jira-fixture"
+        : adapter === "salesforce"
+          ? "salesforce-fixture"
+          : `${adapter}-fixture`,
   };
-  if (adapter !== "jira" || !jiraLiveConfigured()) return disk;
-  const live = await liveReset("jira");
-  return {
-    deleted: live.deleted + disk.deleted,
-    remaining_labeled: live.remaining_labeled,
-    mode: live.mode,
-    failed: live.failed,
-  };
+  if (adapter === "jira" && jiraLiveConfigured()) {
+    const live = await liveReset("jira");
+    return {
+      deleted: live.deleted + disk.deleted,
+      remaining_labeled: live.remaining_labeled,
+      mode: live.mode,
+      failed: live.failed,
+    };
+  }
+  if (adapter === "salesforce" && salesforceLiveConfigured()) {
+    const live = await liveResetSalesforce();
+    return {
+      deleted: live.deleted + disk.deleted,
+      remaining_labeled: live.remaining_labeled,
+      mode: live.mode,
+      failed: live.failed,
+    };
+  }
+  return disk;
 }
 
 export async function resetAll(): Promise<Record<string, ResetResult>> {
@@ -341,6 +363,7 @@ async function adapterCounts(
   adapter: AdapterName,
 ): Promise<{ total: number; open: number; closed: number }> {
   if (adapter === "jira") return jiraCounts();
+  if (adapter === "salesforce" && salesforceLiveConfigured()) return liveSalesforceCounts();
   const rows = (await loadRecords(adapter)).filter((row) => labelsOf(row).includes(DEMO_LABEL));
   const open = rows.filter((row) => {
     if (adapter === "salesforce") return isOpen(row.Status);
@@ -368,6 +391,9 @@ export async function ensureCases(
   if (adapter === "jira" && jiraLiveConfigured()) {
     return liveEnsure(stampForLive(cases, "jira"), "jira");
   }
+  if (adapter === "salesforce" && salesforceLiveConfigured()) {
+    return liveEnsureSalesforce(stampForLive(cases, "salesforce"));
+  }
   const rows = await loadRecords(adapter);
   const have = new Set<number>();
   for (const row of rows) {
@@ -392,11 +418,20 @@ export async function ensureCases(
     created,
     skipped,
     failed: 0,
-    mode: adapter === "jira" ? "jira-fixture" : `${adapter}-fixture`,
+    mode:
+      adapter === "jira"
+        ? "jira-fixture"
+        : adapter === "salesforce"
+          ? "salesforce-fixture"
+          : `${adapter}-fixture`,
     ...counts,
   };
 }
 
 export function jiraMode(): string {
   return jiraLiveConfigured() ? "jira-live" : "jira-fixture";
+}
+
+export function salesforceMode(): string {
+  return salesforceLiveConfigured() ? "salesforce-live" : "salesforce-fixture";
 }
