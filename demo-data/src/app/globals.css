@@ -50,6 +50,36 @@ h1 {
   color: var(--muted);
   max-width: 62ch;
 }
+.connect-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 0 0 18px;
+  align-items: start;
+}
+.connect-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.connect-row .connect-card { margin: 0; }
+.connect-card h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.connect-help {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: none;
+}
+.connect-card .creds {
+  margin: 0;
+  grid-template-columns: 1fr;
+}
 .creds {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -101,6 +131,9 @@ h1 {
   margin: 0 0 16px;
   color: var(--muted);
   font-size: 13px;
+}
+@media (max-width: 860px) {
+  .connect-row { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .creds { grid-template-columns: 1fr; }

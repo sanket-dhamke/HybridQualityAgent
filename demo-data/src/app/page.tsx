@@ -69,6 +69,13 @@ const EMPTY_SALESFORCE: SalesforceStatus = {
   loginHost: "login.salesforce.com",
 };
 
+function jiraEmailFromSaved(raw: string): string {
+  const email = String(raw || "").trim();
+  if (!email.includes("@")) return "";
+  if (email.toLowerCase() === "admin") return "";
+  return email;
+}
+
 export default function Page() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,6 +113,24 @@ export default function Page() {
 
   useEffect(() => {
     if (!signedIn) return;
+    const timer = window.setTimeout(() => {
+      setJiraForm((current) => ({
+        ...current,
+        email: jiraEmailFromSaved(current.email),
+        token: "",
+      }));
+      setSfForm((current) => ({
+        ...current,
+        username: current.username.toLowerCase() === "admin" ? "" : current.username,
+        password: "",
+        token: "",
+      }));
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (!signedIn) return;
     void fetch("/api/jira-creds", { cache: "no-store" })
       .then((response) => response.json() as Promise<JiraStatus>)
       .then((status) => {
@@ -114,7 +139,7 @@ export default function Page() {
         setJiraForm((current) => ({
           ...current,
           site: status.site || current.site,
-          email: status.email || current.email,
+          email: jiraEmailFromSaved(status.email),
           projectKey: status.projectKey || current.projectKey,
         }));
       })
@@ -126,7 +151,7 @@ export default function Page() {
         setSalesforce(status);
         setSfForm((current) => ({
           ...current,
-          username: status.username || current.username,
+          username: status.username && status.username.toLowerCase() !== "admin" ? status.username : "",
           loginHost: status.loginHost || current.loginHost,
         }));
       })
@@ -334,161 +359,219 @@ export default function Page() {
       </p>
       {signedIn ? (
         <p className="hint">
-          Signed in.{" "}
+          Signed in to this app.{" "}
           <button type="button" className="chip" disabled={loginBusy} onClick={() => void signOut()}>
             Sign out
           </button>
         </p>
       ) : (
-        <form className="creds" onSubmit={(event) => void signIn(event)}>
-          <label>
-            Username
-            <input
-              value={loginForm.username}
-              onChange={(event) =>
-                setLoginForm((current) => ({ ...current, username: event.target.value }))
-              }
-              autoComplete="username"
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              value={loginForm.password}
-              onChange={(event) =>
-                setLoginForm((current) => ({ ...current, password: event.target.value }))
-              }
-              autoComplete="current-password"
-            />
-          </label>
-          <div className="creds-actions">
-            <button type="submit" disabled={loginBusy}>
-              Sign in
-            </button>
-            <p className={`saved${loginNote ? " fail" : ""}`}>
-              {loginNote || "Username is admin. Use the password saved for this app."}
-            </p>
-          </div>
-        </form>
+        <section className="connect-card">
+          <h2>App sign-in</h2>
+          <p className="connect-help">
+            This is not Jira and not Salesforce. Username is admin. Use the password saved for this
+            app.
+          </p>
+          <form className="creds" onSubmit={(event) => void signIn(event)} autoComplete="off">
+            <label>
+              App username
+              <input
+                name="labeled-cases-admin-user"
+                value={loginForm.username}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, username: event.target.value }))
+                }
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </label>
+            <label>
+              App password
+              <input
+                name="labeled-cases-admin-pass"
+                type="password"
+                value={loginForm.password}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, password: event.target.value }))
+                }
+                autoComplete="off"
+              />
+            </label>
+            <div className="creds-actions">
+              <button type="submit" disabled={loginBusy}>
+                Sign in
+              </button>
+              <p className={`saved${loginNote ? " fail" : ""}`}>
+                {loginNote || "Not an Atlassian or Salesforce login."}
+              </p>
+            </div>
+          </form>
+        </section>
       )}
       {signedIn ? (
-        <>
-          <form className="creds" onSubmit={(event) => void saveJira(event)}>
-            <label>
-              Jira site
-              <input
-                value={jiraForm.site}
-                onChange={(event) => setJiraForm((current) => ({ ...current, site: event.target.value }))}
-                placeholder="https://your-site.atlassian.net"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Atlassian email
-              <input
-                value={jiraForm.email}
-                onChange={(event) => setJiraForm((current) => ({ ...current, email: event.target.value }))}
-                placeholder="you@company.com"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              API token
-              <input
-                type="password"
-                value={jiraForm.token}
-                onChange={(event) => setJiraForm((current) => ({ ...current, token: event.target.value }))}
-                placeholder="Atlassian API token"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Project key
-              <input
-                value={jiraForm.projectKey}
-                onChange={(event) =>
-                  setJiraForm((current) => ({ ...current, projectKey: event.target.value }))
-                }
-                placeholder="MER"
-                autoComplete="off"
-              />
-            </label>
-            <div className="creds-actions">
-              <button type="submit" disabled={jiraBusy}>
-                Connect Jira
-              </button>
-              {jira.configured ? (
-                <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
-                  Clear
+        <div className="connect-row">
+          <section className="connect-card" id="connect-jira">
+            <h2>Connect Jira</h2>
+            <p className="connect-help">
+              Atlassian site, Atlassian email, and API token. Never the admin username. The token
+              field is an API token, not a password.
+            </p>
+            <form className="creds" onSubmit={(event) => void saveJira(event)} autoComplete="off">
+              <label>
+                Jira site
+                <input
+                  name="jira-site"
+                  value={jiraForm.site}
+                  onChange={(event) => setJiraForm((current) => ({ ...current, site: event.target.value }))}
+                  placeholder="https://your-site.atlassian.net"
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                Atlassian email
+                <input
+                  name="jira-atlassian-email"
+                  type="email"
+                  value={jiraForm.email}
+                  onChange={(event) =>
+                    setJiraForm((current) => ({
+                      ...current,
+                      email: event.target.value === "admin" ? "" : event.target.value,
+                    }))
+                  }
+                  placeholder="you@company.com"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Atlassian API token
+                <input
+                  name="jira-api-token"
+                  type="password"
+                  value={jiraForm.token}
+                  onChange={(event) => setJiraForm((current) => ({ ...current, token: event.target.value }))}
+                  placeholder="Atlassian API token"
+                  autoComplete="new-password"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Project key
+                <input
+                  name="jira-project-key"
+                  value={jiraForm.projectKey}
+                  onChange={(event) =>
+                    setJiraForm((current) => ({ ...current, projectKey: event.target.value }))
+                  }
+                  placeholder="MER"
+                  autoComplete="off"
+                />
+              </label>
+              <div className="creds-actions">
+                <button type="submit" disabled={jiraBusy}>
+                  Connect Jira
                 </button>
-              ) : null}
-              <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
-                {jira.configured
-                  ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
-                  : "Dummy Jira until you connect a site, email, and token here."}
-                {jiraNote ? ` ${jiraNote}` : ""}
-              </p>
-            </div>
-          </form>
-          <form className="creds" onSubmit={(event) => void saveSalesforce(event)}>
-            <label>
-              Salesforce username
-              <input
-                value={sfForm.username}
-                onChange={(event) => setSfForm((current) => ({ ...current, username: event.target.value }))}
-                placeholder="you@example.com"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                value={sfForm.password}
-                onChange={(event) => setSfForm((current) => ({ ...current, password: event.target.value }))}
-                placeholder="Salesforce password"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Security token
-              <input
-                type="password"
-                value={sfForm.token}
-                onChange={(event) => setSfForm((current) => ({ ...current, token: event.target.value }))}
-                placeholder="Salesforce security token"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Login host
-              <select
-                value={sfForm.loginHost}
-                onChange={(event) => setSfForm((current) => ({ ...current, loginHost: event.target.value }))}
-              >
-                <option value="login.salesforce.com">Production · login.salesforce.com</option>
-                <option value="test.salesforce.com">Sandbox · test.salesforce.com</option>
-              </select>
-            </label>
-            <div className="creds-actions">
-              <button type="submit" disabled={sfBusy}>
-                Connect Salesforce
-              </button>
-              {salesforce.configured ? (
-                <button type="button" disabled={sfBusy} onClick={() => void clearSalesforce()}>
-                  Clear
+                {jira.configured ? (
+                  <button type="button" disabled={jiraBusy} onClick={() => void clearJira()}>
+                    Clear
+                  </button>
+                ) : null}
+                <p className={`saved${jiraNote.includes("not accept") ? " fail" : ""}`}>
+                  {jira.configured
+                    ? `Live Jira on ${jira.projectKey}${jira.account ? ` · ${jira.account}` : ""}`
+                    : "Dummy Jira until you connect a site, email, and API token here."}
+                  {jiraNote ? ` ${jiraNote}` : ""}
+                </p>
+              </div>
+            </form>
+          </section>
+          <section className="connect-card" id="connect-salesforce">
+            <h2>Connect Salesforce</h2>
+            <p className="connect-help">
+              Empty form. Salesforce username, password, and security token. Production or sandbox.
+              Not the app admin login.
+            </p>
+            <form className="creds" onSubmit={(event) => void saveSalesforce(event)} autoComplete="off">
+              <label>
+                Salesforce username
+                <input
+                  name="salesforce-username"
+                  value={sfForm.username}
+                  onChange={(event) =>
+                    setSfForm((current) => ({
+                      ...current,
+                      username: event.target.value.toLowerCase() === "admin" ? "" : event.target.value,
+                    }))
+                  }
+                  placeholder="you@example.com"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Salesforce password
+                <input
+                  name="salesforce-password"
+                  type="password"
+                  value={sfForm.password}
+                  onChange={(event) => setSfForm((current) => ({ ...current, password: event.target.value }))}
+                  placeholder="Salesforce password"
+                  autoComplete="new-password"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Security token
+                <input
+                  name="salesforce-security-token"
+                  type="password"
+                  value={sfForm.token}
+                  onChange={(event) => setSfForm((current) => ({ ...current, token: event.target.value }))}
+                  placeholder="Salesforce security token"
+                  autoComplete="new-password"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Login host
+                <select
+                  name="salesforce-login-host"
+                  value={sfForm.loginHost}
+                  onChange={(event) => setSfForm((current) => ({ ...current, loginHost: event.target.value }))}
+                >
+                  <option value="login.salesforce.com">Production · login.salesforce.com</option>
+                  <option value="test.salesforce.com">Sandbox · test.salesforce.com</option>
+                </select>
+              </label>
+              <div className="creds-actions">
+                <button type="submit" disabled={sfBusy}>
+                  Connect Salesforce
                 </button>
-              ) : null}
-              <p className={`saved${sfNote.includes("not accept") ? " fail" : ""}`}>
-                {salesforce.configured
-                  ? `Live Salesforce on ${salesforce.loginHost}${salesforce.account ? ` · ${salesforce.account}` : ""}`
-                  : "Dummy Salesforce until you connect a username, password, and token here."}
-                {sfNote ? ` ${sfNote}` : ""}
-              </p>
-            </div>
-          </form>
-        </>
+                {salesforce.configured ? (
+                  <button type="button" disabled={sfBusy} onClick={() => void clearSalesforce()}>
+                    Clear
+                  </button>
+                ) : null}
+                <p className={`saved${sfNote.includes("not accept") ? " fail" : ""}`}>
+                  {salesforce.configured
+                    ? `Live Salesforce on ${salesforce.loginHost}${salesforce.account ? ` · ${salesforce.account}` : ""}`
+                    : "Dummy Salesforce until you connect a username, password, and token here."}
+                  {sfNote ? ` ${sfNote}` : ""}
+                </p>
+              </div>
+            </form>
+          </section>
+        </div>
       ) : null}
       <p className="hint">
         Before a client demo: <code>{CHIPS[0]}</code>, then <code>{CHIPS[1]}</code> or{" "}
