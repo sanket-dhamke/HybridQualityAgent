@@ -9,7 +9,7 @@ const CHIPS = ERIC_DEMO_CHIPS;
 
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
 const GREETING =
-  "Public chat is dummy fixtures only. Sign in as admin to create or reset tickets, and to Connect Jira or Connect Salesforce for live meridian-demo tickets.\n" +
+  "Public chat is dummy fixtures only. Sign in as admin. Paste Jira and Salesforce once in the cards, then say Connect. Load chips create labeled meridian-demo tickets.\n" +
   "Never paste an API token or password in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
 
 type ChatResult = {
@@ -351,16 +351,16 @@ export default function Page() {
       <h1>Meridian labeled cases</h1>
       <p className="lede">
         Live Jira and Salesforce tickets are filed as customer bugs. The description stays the
-        reporter’s symptom. Meridian adds one MERIDIAN-PATH comment and a screenshot. Sign in, then
-        Connect Jira or Connect Salesforce. Open{" "}
+        reporter’s symptom. Meridian adds one MERIDIAN-PATH comment and a screenshot. Sign in, paste
+        each card once, then Connect. Open{" "}
         <a href={`${MERIDIAN}cases`}>the desk</a>{" "}
         (same window). Labeled <strong>meridian-demo</strong>. Never paste tokens or passwords in
         chat.
       </p>
       {signedIn ? (
         <p className="hint">
-          Signed in to this app. Connect Jira is the left card (Atlassian API token). Connect
-          Salesforce is the right card.{" "}
+          Signed in to this app. Paste Connect Jira (left) and Connect Salesforce (right) once, then
+          use the Connect chip. Edit a card only to switch a token.{" "}
           <button type="button" className="chip" disabled={loginBusy} onClick={() => void signOut()}>
             Sign out
           </button>
@@ -414,8 +414,8 @@ export default function Page() {
           <section className="connect-card" id="connect-jira">
             <h2>Connect Jira</h2>
             <p className="connect-help">
-              Atlassian site, Atlassian email, and API token. Never the admin username. The token
-              field is an API token, not a password.
+              Paste site, Atlassian email, and API token once. Never the admin username. The token
+              field is an API token, not a password. Later, Connect uses the sealed copy.
             </p>
             <form className="creds" onSubmit={(event) => void saveJira(event)} autoComplete="off">
               <label>
@@ -497,8 +497,8 @@ export default function Page() {
           <section className="connect-card" id="connect-salesforce">
             <h2>Connect Salesforce</h2>
             <p className="connect-help">
-              Empty form. Salesforce username, password, and security token. Production or sandbox.
-              Not the app admin login.
+              Paste Salesforce username, password, and security token once. Production or sandbox.
+              Not the app admin login. Later, Connect uses the sealed copy.
             </p>
             <form className="creds" onSubmit={(event) => void saveSalesforce(event)} autoComplete="off">
               <label>
@@ -581,9 +581,10 @@ export default function Page() {
         </div>
       ) : null}
       <p className="hint">
-        Before a client demo: <code>{CHIPS[0]}</code>, then <code>{CHIPS[1]}</code> or{" "}
-        <code>{CHIPS[4]}</code>. Same prompt again skips tickets that already exist. Templates only
-        — no model per ticket. Sign in first. Max 10 tickets.
+        Before a client demo: paste both cards once, then <code>{CHIPS[0]}</code>,{" "}
+        <code>{CHIPS[1]}</code>, then <code>{CHIPS[2]}</code> or <code>{CHIPS[5]}</code>. Same Load
+        prompt again skips tickets that already exist. Templates only — no model per ticket. Sign in
+        first. Max 10 tickets.
       </p>
       <div className="chips">
         {CHIPS.map((chip) => (

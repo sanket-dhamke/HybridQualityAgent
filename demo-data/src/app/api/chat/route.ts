@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   if (demoRequestMutates(question) && !signedIn) {
     return jsonForVisitor(
       visitor,
-      { error: "Sign in to create, seed, or reset tickets. Public chat stays dummy fixtures only." },
+      { error: "Sign in to connect, create, seed, or reset tickets. Public chat stays dummy fixtures only." },
       { status: 401 },
     );
   }

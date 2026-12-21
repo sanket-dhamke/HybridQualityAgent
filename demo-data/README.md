@@ -8,6 +8,7 @@ language model per ticket.**
 ## Exact chat lines
 
 ```
+Connect
 Reset the meridian env
 Load Jira 3
 Load Jira 6
@@ -39,12 +40,13 @@ the platform Postgres database so fixtures survive restarts.
 Sign in as username `admin` with `ADMIN_PASSWORD` before create, reset, Connect
 Jira, or Connect Salesforce. There is no default password. Public anonymous chat
 stays dummy disk fixtures and never calls live Jira or Salesforce. After
-sign-in, Connect Jira or Connect Salesforce in the empty per-visitor form —
-credentials are sealed in Postgres for that visitor only. Never store tokens in
-git and never paste them in chat. Jira site must be `https` on `atlassian.net`.
-Salesforce SOAP login needs username, password, optional security token, and
-production or sandbox login host. Reset only deletes labeled `meridian-demo`
-records for this visitor.
+sign-in, paste Connect Jira and Connect Salesforce once in the empty per-visitor
+forms. The Connect chip then uses those sealed Postgres creds for that visitor.
+Username, password, API token, and security token never go in git, compiled UI
+defaults, or bound app secrets. Edit a card only to switch tokens. Jira site
+must be `https` on `atlassian.net`. Salesforce SOAP login needs username,
+password, optional security token, and production or sandbox login host. Reset
+only deletes labeled `meridian-demo` records for this visitor.
 
 ## Live vs fixture
 

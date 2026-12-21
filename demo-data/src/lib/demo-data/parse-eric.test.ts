@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ERIC_DEMO_CHIPS } from "./chips.ts";
+import { CONNECT_CHIP, ERIC_DEMO_CHIPS } from "./chips.ts";
 import { looksLikeDemoRequest, parseRequest } from "./parse.ts";
 
 test("reset the meridian env is reset, not a model", () => {
@@ -29,8 +29,18 @@ test("load salesforce 3 / 6 / 10 stay on salesforce with those counts", () => {
   }
 });
 
-test("eric chips are only reset plus jira and salesforce 3/6/10", () => {
+test("connect chip uses sealed visitor creds, not compiled secrets", () => {
+  const spec = parseRequest(CONNECT_CHIP);
+  assert.equal(spec.intent, "connect");
+  assert.equal(spec.batches.length, 0);
+  assert.equal(looksLikeDemoRequest(CONNECT_CHIP), true);
+  assert.equal(parseRequest("connect jira and salesforce").intent, "connect");
+  assert.notEqual(parseRequest("Load Jira 3").intent, "connect");
+});
+
+test("eric chips are connect, reset, plus jira and salesforce 3/6/10", () => {
   assert.deepEqual(ERIC_DEMO_CHIPS, [
+    "Connect",
     "Reset the meridian env",
     "Load Jira 3",
     "Load Jira 6",

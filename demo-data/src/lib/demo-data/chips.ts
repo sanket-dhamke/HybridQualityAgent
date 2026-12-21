@@ -1,4 +1,7 @@
+export const CONNECT_CHIP = "Connect";
+
 export const ERIC_DEMO_CHIPS = [
+  CONNECT_CHIP,
   "Reset the meridian env",
   "Load Jira 3",
   "Load Jira 6",

@@ -1,6 +1,6 @@
 import { ERIC_DEMO_CHIPS, DEMO_DATA_CHIPS } from "./chips";
 import { LAB_NOTE } from "./engine";
-import { createCases, resetDemo, seedDemo, type ChatResult } from "./handlers";
+import { connectLive, createCases, resetDemo, seedDemo, type ChatResult } from "./handlers";
 import { looksLikeDemoRequest, parseRequest } from "./parse";
 
 export { ERIC_DEMO_CHIPS, DEMO_DATA_CHIPS };
@@ -14,6 +14,15 @@ type Rule = {
 };
 
 const DEMO_DATA_RULES: Rule[] = [
+  {
+    route: "demo_data_connect",
+    source: "handler:demo_data_connect",
+    handler: connectLive,
+    any: [],
+    regex: [
+      /^(?:please )?connect(?:\s+(?:to\s+)?(?:jira|salesforce|both|live)(?:\s+and\s+(?:jira|salesforce))?)?$/i,
+    ],
+  },
   {
     route: "demo_data_reset",
     source: "handler:demo_data_reset",
@@ -139,11 +148,13 @@ export async function route(question: string): Promise<ChatResult> {
   if (!rule && looksLikeDemoRequest(text)) {
     const spec = parseRequest(text);
     rule =
-      spec.intent === "reset"
+      spec.intent === "connect"
         ? DEMO_DATA_RULES[0]
-        : spec.intent === "seed"
+        : spec.intent === "reset"
           ? DEMO_DATA_RULES[1]
-          : DEMO_DATA_RULES[2];
+          : spec.intent === "seed"
+            ? DEMO_DATA_RULES[2]
+            : DEMO_DATA_RULES[3];
   }
   if (!rule) return fallback(text);
   const result = await rule.handler(text);
