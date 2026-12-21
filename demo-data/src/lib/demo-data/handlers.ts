@@ -1,5 +1,7 @@
 import { LAB_NOTE, runRequest, type EngineResult } from "./engine";
+import { jiraLiveConfigured, verifyLive } from "./jira-live";
 import { parseRequest } from "./parse";
+import { salesforceLiveConfigured, verifySalesforceLive } from "./salesforce-live";
 
 export type ChatResult = {
   question: string;
@@ -55,6 +57,118 @@ export async function resetDemo(question: string): Promise<ChatResult> {
   const spec = parseRequest(question);
   spec.intent = "reset";
   return formatResult(question, await runRequest(question, spec), "demo_data_reset");
+}
+
+export async function connectLive(question: string): Promise<ChatResult> {
+  const payload = base(question, "demo_data_connect");
+  const jiraOn = jiraLiveConfigured();
+  const sfOn = salesforceLiveConfigured();
+  const lines: string[] = [];
+  const errors: string[] = [];
+  let jiraOk = false;
+  let sfOk = false;
+  let jiraAccount = "";
+  let sfAccount = "";
+  let jiraProject = "";
+  let sfHost = "";
+
+  if (jiraOn) {
+    try {
+      const verify = await verifyLive();
+      jiraOk = Boolean(verify.ok && verify.projectOk);
+      jiraAccount = verify.account || "";
+      jiraProject = verify.projectKey || "";
+      if (!jiraOk) {
+        errors.push(verify.error || "Jira sealed creds did not verify. Token not shown.");
+      }
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "Jira did not verify. Token not shown.");
+    }
+  } else {
+    errors.push("Jira: paste site, Atlassian email, and API token in the left card once.");
+  }
+
+  if (sfOn) {
+    try {
+      const verify = await verifySalesforceLive();
+      sfOk = Boolean(verify.ok);
+      sfAccount = verify.account || "";
+      sfHost = verify.loginHost || "";
+      if (!sfOk) {
+        errors.push(verify.error || "Salesforce sealed creds did not verify. Password not shown.");
+      }
+    } catch (error) {
+      errors.push(
+        error instanceof Error ? error.message : "Salesforce did not verify. Password not shown.",
+      );
+    }
+  } else {
+    errors.push("Salesforce: paste username, password, and security token in the right card once.");
+  }
+
+  const ok = jiraOk && sfOk;
+  const verdict = ok ? "PASS" : "FAIL";
+  if (ok) {
+    lines.push(
+      `${verdict}  connect. Live Jira and Salesforce are using sealed creds for this sign-in.`,
+    );
+  } else if (!jiraOn && !sfOn) {
+    lines.push(
+      `${verdict}  connect. No sealed Jira or Salesforce creds for this sign-in. Paste once in the cards, then Connect.`,
+    );
+  } else {
+    lines.push(`${verdict}  connect. Paste the missing card or edit a token, then Connect again.`);
+  }
+  lines.push("");
+  if (jiraOk) {
+    lines.push(
+      `jira: live${jiraProject ? ` project ${jiraProject}` : ""}${jiraAccount ? ` · ${jiraAccount}` : ""}. Token not shown.`,
+    );
+  } else if (jiraOn) {
+    lines.push("jira: sealed creds did not verify. Token not shown.");
+  } else {
+    lines.push("jira: not connected.");
+  }
+  if (sfOk) {
+    lines.push(
+      `salesforce: live${sfHost ? ` on ${sfHost}` : ""}${sfAccount ? ` · ${sfAccount}` : ""}. Password not shown.`,
+    );
+  } else if (sfOn) {
+    lines.push("salesforce: sealed creds did not verify. Password not shown.");
+  } else {
+    lines.push("salesforce: not connected.");
+  }
+  for (const err of errors) lines.push(`error: ${err}`);
+  lines.push("");
+  lines.push(
+    "Connect never reads username, password, or token from git, the form defaults, or app env. Edit a card only to switch tokens.",
+  );
+  lines.push(LAB_NOTE);
+  payload.answer = lines.join("\n");
+  payload.need_credentials = !jiraOn || !sfOn;
+  payload.metrics = {
+    verdict,
+    ok,
+    intent: "connect",
+    adapter: "mixed",
+    mode: "connect-sealed",
+    requested: 0,
+    created: 0,
+    skipped: 0,
+    failed: ok ? 0 : 1,
+    deleted: 0,
+    open: 0,
+    closed: 0,
+    total: 0,
+    extras: [],
+    live_jira: jiraOk,
+    live_salesforce: sfOk,
+    keys: [],
+    project: jiraProject,
+    fraction: `${Number(jiraOk) + Number(sfOk)}/2`,
+    llm_per_ticket: false,
+  };
+  return payload;
 }
 
 export function formatResult(

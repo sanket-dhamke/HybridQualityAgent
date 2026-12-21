@@ -3,7 +3,7 @@ export const DEFAULT_CASES = 10;
 export const ADAPTER_NAMES = ["jira", "salesforce", "sap", "servicenow", "zendesk"] as const;
 
 export type AdapterName = (typeof ADAPTER_NAMES)[number];
-export type Intent = "create" | "seed" | "reset";
+export type Intent = "create" | "seed" | "reset" | "connect";
 
 export type ParsedBatch = {
   adapter: AdapterName;
@@ -31,6 +31,8 @@ export type ParsedRequest = {
 
 const RESET =
   /^(?:please )?(?:reset|wipe|erase|clear|delete)\b.+\b(?:meridian|demo|env)\b|\breset meridian\b|\breset the meridian env\b/i;
+const CONNECT =
+  /^(?:please )?connect(?:\s+(?:to\s+)?(?:jira|salesforce|both|live)(?:\s+and\s+(?:jira|salesforce))?)?$/i;
 const SEED = /\b(?:re)?seed\b/i;
 const CREATE =
   /\b(?:create|make|generate|add|load|ingest)\s+\d+\s+(?:jira[- ]like\s+)?(?:cases?|tickets?)\b|\bjira[- ]like\b|\bload\s+jira\b|\bload\s+salesforce\b|\bingestion\b|\bten engineers\b|\b\d+\s+engineers?\b/i;
@@ -193,6 +195,19 @@ export function parseRequest(question: string): ParsedRequest {
   const raw = question || "";
   const blob = raw.toLowerCase().replace(/^>\s*/, "").split(/\s+/).join(" ");
   let intent: Intent = "create";
+  if (CONNECT.test(blob) && !CREATE.test(blob) && !RESET.test(blob) && !SEED.test(blob)) {
+    return {
+      intent: "connect",
+      count: 0,
+      extras: [],
+      adapter: "mixed",
+      show_open_count: false,
+      raw,
+      batches: [],
+      priority: null,
+      extras_count: null,
+    };
+  }
   if (RESET.test(blob) && !SEED.test(blob)) intent = "reset";
   else if (SEED.test(blob)) intent = "seed";
   else if (!CREATE.test(blob) && !/\bcreate\s+\d+/.test(blob) && RESET.test(blob)) intent = "reset";
@@ -331,7 +346,7 @@ export function parseRequest(question: string): ParsedRequest {
 
 export function looksLikeDemoRequest(question: string): boolean {
   const spec = parseRequest(question);
-  if (spec.intent === "reset" || spec.intent === "seed") return true;
+  if (spec.intent === "reset" || spec.intent === "seed" || spec.intent === "connect") return true;
   if (!spec.batches.length) return false;
   const blob = (question || "").toLowerCase().split(/\s+/).join(" ");
   return Boolean(
