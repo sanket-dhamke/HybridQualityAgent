@@ -359,7 +359,8 @@ export default function Page() {
       </p>
       {signedIn ? (
         <p className="hint">
-          Signed in to this app.{" "}
+          Signed in to this app. Connect Jira is the left card (Atlassian API token). Connect
+          Salesforce is the right card.{" "}
           <button type="button" className="chip" disabled={loginBusy} onClick={() => void signOut()}>
             Sign out
           </button>
@@ -436,7 +437,10 @@ export default function Page() {
                   onChange={(event) =>
                     setJiraForm((current) => ({
                       ...current,
-                      email: event.target.value === "admin" ? "" : event.target.value,
+                      email:
+                        event.target.value.trim().toLowerCase() === "admin"
+                          ? ""
+                          : event.target.value,
                     }))
                   }
                   placeholder="you@company.com"
