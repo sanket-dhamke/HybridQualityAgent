@@ -10,7 +10,7 @@ const CHIPS = ERIC_DEMO_CHIPS;
 const MERIDIAN = "https://meridian-4b89.apps.grok.bot/";
 const GREETING =
   "Public chat is dummy fixtures only. Sign in as admin. Paste Jira and Salesforce once in the cards, then say Connect. Load chips create labeled meridian-demo tickets.\n" +
-  "Never paste an API token or password in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
+  "Never paste an API token, consumer secret or password in this chat. Personal Meridian lab — not affiliated with GaussIQ.";
 
 type ChatResult = {
   question: string;
@@ -50,9 +50,7 @@ type JiraStatus = {
 
 type SalesforceStatus = {
   configured: boolean;
-  username: string;
   loginHost: string;
-  account?: string;
   error?: string;
 };
 
@@ -65,9 +63,10 @@ const EMPTY_JIRA: JiraStatus = {
 
 const EMPTY_SALESFORCE: SalesforceStatus = {
   configured: false,
-  username: "",
-  loginHost: "login.salesforce.com",
+  loginHost: "",
 };
+
+const EMPTY_SF_FORM = { loginHost: "", clientId: "", clientSecret: "" };
 
 function jiraEmailFromSaved(raw: string): string {
   const email = String(raw || "").trim();
@@ -94,13 +93,9 @@ export default function Page() {
   });
   const [jiraNote, setJiraNote] = useState("");
   const [salesforce, setSalesforce] = useState<SalesforceStatus>(EMPTY_SALESFORCE);
-  const [sfForm, setSfForm] = useState({
-    username: "",
-    password: "",
-    token: "",
-    loginHost: "login.salesforce.com",
-  });
+  const [sfForm, setSfForm] = useState(EMPTY_SF_FORM);
   const [sfNote, setSfNote] = useState("");
+  const [sfFailed, setSfFailed] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([{ role: "agent", text: GREETING }]);
 
@@ -119,12 +114,7 @@ export default function Page() {
         email: jiraEmailFromSaved(current.email),
         token: "",
       }));
-      setSfForm((current) => ({
-        ...current,
-        username: current.username.toLowerCase() === "admin" ? "" : current.username,
-        password: "",
-        token: "",
-      }));
+      setSfForm((current) => ({ ...current, clientId: "", clientSecret: "" }));
     }, 80);
     return () => window.clearTimeout(timer);
   }, [signedIn]);
@@ -257,38 +247,34 @@ export default function Page() {
     const form = event.currentTarget as HTMLFormElement;
     const posted = new FormData(form);
     const body = {
-      username: String(posted.get("salesforce-username") || "").trim(),
-      password: String(posted.get("salesforce-password") || ""),
-      token: String(posted.get("salesforce-security-token") || "").trim(),
-      loginHost: String(posted.get("salesforce-login-host") || "").trim(),
+      loginHost: String(posted.get("salesforce-my-domain") || ""),
+      clientId: String(posted.get("salesforce-consumer-key") || ""),
+      clientSecret: String(posted.get("salesforce-consumer-secret") || ""),
     };
     setSfBusy(true);
     setSfNote("");
-    if (!body.token) {
-      setSfNote(
-        "Salesforce requires a security token from this IP. Click Security token, paste the current token, then Connect. Password not shown.",
-      );
-      setSfBusy(false);
-      return;
-    }
+    setSfFailed(false);
+    const fail = (note: string) => {
+      setSfFailed(true);
+      setSfNote(note);
+    };
     try {
       const response = await fetch("/api/salesforce-creds", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      const payload = (await response.json()) as SalesforceStatus & { error?: string };
+      const payload = (await response.json()) as SalesforceStatus;
       if (!response.ok) {
-        setSfNote(payload.error || "Salesforce did not accept those credentials.");
+        setSfForm({ ...body, loginHost: payload.loginHost || body.loginHost });
+        fail(payload.error || "Salesforce sign-in did not finish.");
         return;
       }
       setSalesforce(payload);
-      setSfForm((current) => ({ ...current, username: "", password: "", token: "" }));
-      setSfNote(
-        payload.account ? `Saved. ${payload.account}.` : "Saved. Password not shown.",
-      );
+      setSfForm({ ...EMPTY_SF_FORM, loginHost: payload.loginHost });
+      setSfNote("Saved. Secret not shown.");
     } catch {
-      setSfNote("Could not reach the credential service.");
+      fail("Could not reach the credential service.");
     } finally {
       setSfBusy(false);
     }
@@ -327,7 +313,9 @@ export default function Page() {
       setJira(EMPTY_JIRA);
       setSalesforce(EMPTY_SALESFORCE);
       setJiraForm({ site: "", email: "", token: "", projectKey: "MER" });
-      setSfForm({ username: "", password: "", token: "", loginHost: "login.salesforce.com" });
+      setSfForm(EMPTY_SF_FORM);
+      setSfNote("");
+      setSfFailed(false);
       setMessages([{ role: "agent", text: GREETING }]);
       setLoginBusy(false);
     }
@@ -352,7 +340,8 @@ export default function Page() {
     try {
       await fetch("/api/salesforce-creds", { method: "DELETE" });
       setSalesforce(EMPTY_SALESFORCE);
-      setSfForm({ username: "", password: "", token: "", loginHost: "login.salesforce.com" });
+      setSfForm(EMPTY_SF_FORM);
+      setSfFailed(false);
       setSfNote("Live Salesforce cleared. Dummy tickets still work.");
     } finally {
       setSfBusy(false);
@@ -511,72 +500,62 @@ export default function Page() {
           <section className="connect-card" id="connect-salesforce">
             <h2>Connect Salesforce</h2>
             <p className="connect-help">
-              Paste Salesforce username, Salesforce password, security token, and login host once.
-              Password is not the app admin login and not the token. Login host is
-              login.salesforce.com, test.salesforce.com, or the My Domain host from your Salesforce
-              URL. Later, Connect uses the sealed copy.
+              Paste three values from your Salesforce org once: the My Domain host (Setup &gt; My
+              Domain), and the Consumer Key and Consumer Secret of an External Client App with the
+              client credentials flow enabled. No Salesforce username or password is needed. Later,
+              Connect uses the sealed copy.
             </p>
             <form className="creds" onSubmit={(event) => void saveSalesforce(event)} autoComplete="off">
               <label>
-                Salesforce username
+                My Domain host
                 <input
-                  name="salesforce-username"
-                  value={sfForm.username}
-                  onChange={(event) =>
-                    setSfForm((current) => ({
-                      ...current,
-                      username:
-                        event.target.value.trim().toLowerCase() === "admin"
-                          ? ""
-                          : event.target.value,
-                    }))
-                  }
-                  placeholder="you@example.com"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  data-1p-ignore="true"
-                  data-lpignore="true"
-                />
-              </label>
-              <label>
-                Salesforce password
-                <input
-                  name="salesforce-password"
-                  type="password"
-                  value={sfForm.password}
-                  onChange={(event) => setSfForm((current) => ({ ...current, password: event.target.value }))}
-                  placeholder="Salesforce password"
-                  autoComplete="new-password"
-                  data-1p-ignore="true"
-                  data-lpignore="true"
-                />
-              </label>
-              <label>
-                Security token
-                <input
-                  name="salesforce-security-token"
-                  type="password"
-                  value={sfForm.token}
-                  onChange={(event) => setSfForm((current) => ({ ...current, token: event.target.value }))}
-                  placeholder="Salesforce security token"
-                  autoComplete="new-password"
-                  data-1p-ignore="true"
-                  data-lpignore="true"
-                />
-              </label>
-              <label>
-                Login host / My Domain
-                <input
-                  name="salesforce-login-host"
+                  name="salesforce-my-domain"
                   value={sfForm.loginHost}
                   onChange={(event) =>
                     setSfForm((current) => ({ ...current, loginHost: event.target.value }))
                   }
-                  placeholder="login.salesforce.com or your-domain.my.salesforce.com"
+                  placeholder="your-domain.my.salesforce.com"
                   autoComplete="off"
+                  autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Consumer Key
+                <input
+                  name="salesforce-consumer-key"
+                  value={sfForm.clientId}
+                  onChange={(event) =>
+                    setSfForm((current) => ({ ...current, clientId: event.target.value }))
+                  }
+                  placeholder="From External Client App settings"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                />
+              </label>
+              <label>
+                Consumer Secret
+                <input
+                  name="salesforce-consumer-secret"
+                  type="password"
+                  value={sfForm.clientSecret}
+                  onChange={(event) =>
+                    setSfForm((current) => ({ ...current, clientSecret: event.target.value }))
+                  }
+                  placeholder="From External Client App settings"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore="true"
+                  data-lpignore="true"
                 />
               </label>
               <div className="creds-actions">
@@ -588,10 +567,10 @@ export default function Page() {
                     Clear
                   </button>
                 ) : null}
-                <p className={`saved${!salesforce.configured && sfNote ? " fail" : ""}`}>
+                <p className={`saved${sfFailed ? " fail" : ""}`}>
                   {salesforce.configured
-                    ? `Live Salesforce on ${salesforce.loginHost}${salesforce.account ? ` · ${salesforce.account}` : ""}`
-                    : "Dummy Salesforce until you connect a username, password, and token here."}
+                    ? `Live Salesforce on ${salesforce.loginHost}.`
+                    : "Dummy Salesforce until you connect here."}
                   {sfNote ? ` ${sfNote}` : ""}
                 </p>
               </div>

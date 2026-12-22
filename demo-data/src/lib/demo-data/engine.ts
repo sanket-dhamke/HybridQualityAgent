@@ -281,7 +281,7 @@ export async function runRequest(
       errors.push("Live Jira created no issue keys. Token not shown.");
     }
     if (liveSfAttempt && liveSfKeys.length === 0 && errors.length === 0) {
-      errors.push("Live Salesforce created no Case numbers. Password not shown.");
+      errors.push("Live Salesforce created no Case numbers.");
     }
     const liveJiraClaim = liveJiraAttempt && liveJiraKeys.length > 0 && failed === 0;
     const liveSfClaim = liveSfAttempt && liveSfKeys.length > 0 && failed === 0;
