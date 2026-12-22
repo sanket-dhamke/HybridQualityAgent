@@ -68,7 +68,6 @@ export async function connectLive(question: string): Promise<ChatResult> {
   let jiraOk = false;
   let sfOk = false;
   let jiraAccount = "";
-  let sfAccount = "";
   let jiraProject = "";
   let sfHost = "";
 
@@ -92,18 +91,17 @@ export async function connectLive(question: string): Promise<ChatResult> {
     try {
       const verify = await verifySalesforceLive();
       sfOk = Boolean(verify.ok);
-      sfAccount = verify.account || "";
       sfHost = verify.loginHost || "";
       if (!sfOk) {
-        errors.push(verify.error || "Salesforce sealed creds did not verify. Password not shown.");
+        errors.push(verify.error || "Salesforce sealed creds did not verify.");
       }
     } catch (error) {
       errors.push(
-        error instanceof Error ? error.message : "Salesforce did not verify. Password not shown.",
+        error instanceof Error ? error.message : "Salesforce did not verify.",
       );
     }
   } else {
-    errors.push("Salesforce: paste username, password, and security token in the right card once.");
+    errors.push("Salesforce: paste My Domain host, Consumer Key, and Consumer Secret in the right card once.");
   }
 
   const ok = jiraOk && sfOk;
@@ -131,17 +129,17 @@ export async function connectLive(question: string): Promise<ChatResult> {
   }
   if (sfOk) {
     lines.push(
-      `salesforce: live${sfHost ? ` on ${sfHost}` : ""}${sfAccount ? ` · ${sfAccount}` : ""}. Password not shown.`,
+      `salesforce: live${sfHost ? ` on ${sfHost}` : ""}. Secret not shown.`,
     );
   } else if (sfOn) {
-    lines.push("salesforce: sealed creds did not verify. Password not shown.");
+    lines.push("salesforce: sealed creds did not verify. Secret not shown.");
   } else {
     lines.push("salesforce: not connected.");
   }
   for (const err of errors) lines.push(`error: ${err}`);
   lines.push("");
   lines.push(
-    "Connect never reads username, password, or token from git, the form defaults, or app env. Edit a card only to switch tokens.",
+    "Connect never reads a token, key, or secret from git, the form defaults, or app env. Edit a card only to switch credentials.",
   );
   lines.push(LAB_NOTE);
   payload.answer = lines.join("\n");
@@ -227,7 +225,7 @@ export function formatResult(
     }
     if (liveSf) {
       lines.push(
-        "adapter: live Salesforce. Cases were opened on your org (one MERIDIAN-PATH comment, screenshot). Password not shown.",
+        "adapter: live Salesforce. Cases were opened on your org (one MERIDIAN-PATH comment, screenshot). Secret not shown.",
       );
       lines.push(keyList ? `salesforce cases: ${keyList}` : "salesforce cases: none — create did not return Case numbers.");
     }
@@ -237,7 +235,7 @@ export function formatResult(
       `adapter: live Jira did not create issue keys${project}. PASS is not claimed. Token not shown.`,
     );
   } else if (mode.includes("salesforce-live")) {
-    lines.push("adapter: live Salesforce did not create cases. PASS is not claimed. Password not shown.");
+    lines.push("adapter: live Salesforce did not create cases. PASS is not claimed. Secret not shown.");
   } else if (mode.startsWith("jira")) {
     lines.push("adapter: jira-fixture (no live Jira).");
   } else if (mode.startsWith("salesforce")) {

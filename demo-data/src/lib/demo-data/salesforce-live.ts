@@ -9,29 +9,20 @@ import {
   type VisitorSalesforce,
 } from "./salesforce-session";
 import {
-  parseSoapLogin,
-  soapLoginErrorIsInvalidLogin,
-  soapLoginPasswords,
-  xmlEscape,
-} from "./salesforce-soap";
+  requestSalesforceToken,
+  restErrorMessage,
+  SalesforceError,
+  salesforceFetch,
+  type SalesforceSession,
+} from "./salesforce-oauth";
 
-const TIMEOUT_MS = 20_000;
 const API = "/services/data/v59.0";
 const credsAls = new AsyncLocalStorage<LiveStore>();
 
 type LiveStore = {
   creds: VisitorSalesforce;
-  session?: { instanceUrl: string; sessionId: string; account: string };
+  session?: Promise<SalesforceSession>;
 };
-
-function safeSalesforceError(status: number, detail: string, action: string): string {
-  const cleaned = detail
-    .replace(/token|authorization|bearer|password|sessionid|api[_-]?key/gi, "redacted")
-    .slice(0, 180);
-  return `${action} HTTP ${status}${cleaned ? `: ${cleaned}` : ""}. Password not shown.`;
-}
-
-export { parseSoapLogin };
 
 export function runWithSalesforceCreds<T>(
   creds: VisitorSalesforce | null,
@@ -41,18 +32,14 @@ export function runWithSalesforceCreds<T>(
   return credsAls.run({ creds }, fn);
 }
 
-function liveStore(): LiveStore | null {
-  return credsAls.getStore() || null;
-}
-
 export function salesforceLiveConfigured(): boolean {
-  return liveStore() != null;
+  return credsAls.getStore() != null;
 }
 
-function creds(): VisitorSalesforce {
-  const store = liveStore();
-  if (!store) throw new Error("Connect Salesforce first. Password not shown.");
-  return store.creds;
+function liveStore(): LiveStore {
+  const store = credsAls.getStore();
+  if (!store) throw new SalesforceError("Connect Salesforce first.");
+  return store;
 }
 
 function demoMarker(index: number): string {
@@ -74,126 +61,65 @@ function sfStatus(item: GeneratedCase): string {
   return item.status === "In Progress" ? "Working" : "New";
 }
 
-function soapLoginEnvelope(username: string, secret: string): string {
-  return (
-    `<?xml version="1.0" encoding="utf-8"?>` +
-    `<env:Envelope xmlns:xsd="http://www.w3.org/2001/XMLSchema" ` +
-    `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ` +
-    `xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">` +
-    `<env:Body><n1:login xmlns:n1="urn:partner.soap.sforce.com">` +
-    `<n1:username>${xmlEscape(username)}</n1:username>` +
-    `<n1:password>${xmlEscape(secret)}</n1:password>` +
-    `</n1:login></env:Body></env:Envelope>`
-  );
-}
-
-async function soapLogin(): Promise<{ instanceUrl: string; sessionId: string; account: string }> {
-  const store = liveStore();
-  if (!store) throw new Error("Connect Salesforce first. Password not shown.");
-  if (store.session) return store.session;
-  const { username, password, token, loginHost } = store.creds;
-  const url = `https://${loginHost}/services/Soap/u/59.0`;
-  const secrets = soapLoginPasswords(password, token);
-  let lastError = "Salesforce did not accept those credentials. Password not shown.";
-  for (const secret of secrets) {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/xml; charset=UTF-8",
-          SOAPAction: "login",
-          "User-Agent": "HybridQualityAgent-demo-data",
-        },
-        body: soapLoginEnvelope(username, secret),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        cache: "no-store",
-      });
-    } catch (error) {
-      const name = error instanceof Error ? error.constructor.name : "Error";
-      throw new Error(`Salesforce is not reachable (${name}). Password not shown.`);
-    }
-    const xml = await response.text();
-    const parsed = parseSoapLogin(xml);
-    if (!("error" in parsed)) {
-      store.session = parsed;
-      return parsed;
-    }
-    lastError = parsed.error;
-    if (!soapLoginErrorIsInvalidLogin(parsed.error)) throw new Error(parsed.error);
-  }
-  throw new Error(lastError);
+function signIn(store: LiveStore): Promise<SalesforceSession> {
+  return (store.session ??= requestSalesforceToken(store.creds));
 }
 
 async function rest(
   method: string,
   path: string,
   payload?: unknown,
-): Promise<{ status: number; parsed: unknown; raw: string }> {
-  const session = await soapLogin();
-  const url = session.instanceUrl + path;
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${session.sessionId}`,
-    Accept: "application/json",
-    "User-Agent": "HybridQualityAgent-demo-data",
-  };
-  let body: string | undefined;
-  if (payload !== undefined) {
-    headers["Content-Type"] = "application/json";
-    body = JSON.stringify(payload);
-  }
-  let response: Response;
-  try {
-    response = await fetch(url, {
+): Promise<{ status: number; parsed: unknown }> {
+  const store = liveStore();
+  const send = async (session: SalesforceSession) =>
+    salesforceFetch(session.instanceUrl + path, {
       method,
-      headers,
-      body,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        Accept: "application/json",
+        "User-Agent": "HybridQualityAgent-demo-data",
+        ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
     });
-  } catch (error) {
-    const name = error instanceof Error ? error.constructor.name : "Error";
-    throw new Error(`Salesforce is not reachable (${name}). Password not shown.`);
+
+  const used = signIn(store);
+  let response = await send(await used);
+  if (response.status === 401) {
+    if (store.session === used) store.session = undefined;
+    response = await send(await signIn(store));
   }
-  const raw = await response.text();
-  let parsed: unknown = {};
-  if (raw) {
-    try {
-      parsed = JSON.parse(raw) as unknown;
-    } catch {
-      parsed = { raw: "non-json" };
-    }
-  }
-  return { status: response.status, parsed, raw };
+  const parsed: unknown = await response.json().catch(() => ({}));
+  return { status: response.status, parsed };
 }
 
-function restError(status: number, parsed: unknown, action: string): string {
-  const rows = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
-  const messages = rows
-    .map((row) => {
-      if (!row || typeof row !== "object") return "";
-      return String((row as { message?: string }).message || "");
-    })
-    .filter(Boolean);
-  return safeSalesforceError(status, messages.slice(0, 3).join("; "), action);
+function restError(status: number, parsed: unknown, action: string): SalesforceError {
+  return new SalesforceError(restErrorMessage(status, parsed, action, liveStore().creds));
 }
 
+/** Signs in and checks that the run-as user can create Cases, so Connect never passes on a token alone. */
 export async function verifySalesforceLive(): Promise<{
   ok: boolean;
-  account: string;
   loginHost: string;
   error?: string;
 }> {
-  const host = creds().loginHost;
+  const { loginHost } = liveStore().creds;
   try {
-    const session = await soapLogin();
-    return { ok: true, account: session.account, loginHost: host };
+    const got = await rest("GET", `${API}/sobjects/Case`);
+    if (got.status >= 400) throw restError(got.status, got.parsed, "Salesforce Case check");
+    const describe = (got.parsed as { objectDescribe?: { createable?: boolean } }).objectDescribe;
+    if (!describe) throw new SalesforceError("Salesforce did not return its Case settings. Try again.");
+    if (describe.createable === false) {
+      throw new SalesforceError(
+        "Signed in, but the run-as user cannot create Cases. Give that user Create access to Cases.",
+      );
+    }
+    return { ok: true, loginHost };
   } catch (error) {
     return {
       ok: false,
-      account: "",
-      loginHost: host,
-      error: error instanceof Error ? error.message : "Salesforce did not accept those credentials. Password not shown.",
+      loginHost,
+      error: error instanceof SalesforceError ? error.message : "Salesforce sign-in did not finish. Try again.",
     };
   }
 }
@@ -206,7 +132,7 @@ async function loadExistingCase(
     `${API}/sobjects/Case/${encodeURIComponent(id)}?fields=Id,CaseNumber,Status,Description`,
   );
   if (got.status === 404) return null;
-  if (got.status >= 400) return null;
+  if (got.status >= 400) throw restError(got.status, got.parsed, "Salesforce Case read");
   const body = got.parsed && typeof got.parsed === "object" ? (got.parsed as Record<string, unknown>) : {};
   const comments = await rest(
     "GET",
@@ -270,10 +196,10 @@ async function liveCreate(item: GeneratedCase): Promise<{ id: string; number: st
     Status: item.open ? sfStatus(item) : "New",
   };
   const created = await rest("POST", `${API}/sobjects/Case`, payload);
-  if (created.status >= 400) throw new Error(restError(created.status, created.parsed, "Salesforce create"));
+  if (created.status >= 400) throw restError(created.status, created.parsed, "Salesforce Case create");
   const body = created.parsed && typeof created.parsed === "object" ? (created.parsed as { id?: string }) : {};
   const id = String(body.id || "");
-  if (!id) throw new Error("Salesforce create returned no Case Id. Password not shown.");
+  if (!id) throw new SalesforceError("Salesforce Case create returned no Case Id.");
   const got = await rest(
     "GET",
     `${API}/sobjects/Case/${encodeURIComponent(id)}?fields=Id,CaseNumber,Status`,
@@ -305,7 +231,7 @@ export async function liveEnsureSalesforce(cases: GeneratedCase[]): Promise<{
   keysByIndex: Record<number, string>;
   idsByIndex: Record<number, string>;
 }> {
-  await soapLogin();
+  await signIn(liveStore());
   const existing = await loadSalesforceCaseMap();
   let created = 0;
   let skipped = 0;
@@ -317,21 +243,21 @@ export async function liveEnsureSalesforce(cases: GeneratedCase[]): Promise<{
   let closed = 0;
 
   for (const item of cases) {
-    const mapped = existing.get(item.index);
-    if (mapped) {
-      const live = await loadExistingCase(mapped.id);
-      if (live) {
-        skipped += 1;
-        keyByIndex.set(item.index, live.number || mapped.number);
-        idByIndex.set(item.index, live.id);
-        await liveFillPath(live.id, item, live.number || mapped.number, live.comments);
-        if (isOpen(live.status)) open += 1;
-        else closed += 1;
-        continue;
-      }
-      await deleteSalesforceCaseRow(item.index);
-    }
     try {
+      const mapped = existing.get(item.index);
+      if (mapped) {
+        const live = await loadExistingCase(mapped.id);
+        if (live) {
+          skipped += 1;
+          keyByIndex.set(item.index, live.number || mapped.number);
+          idByIndex.set(item.index, live.id);
+          await liveFillPath(live.id, item, live.number || mapped.number, live.comments);
+          if (isOpen(live.status)) open += 1;
+          else closed += 1;
+          continue;
+        }
+        await deleteSalesforceCaseRow(item.index);
+      }
       const made = await liveCreate(item);
       await saveSalesforceCaseRow({ index: item.index, id: made.id, number: made.number });
       keyByIndex.set(item.index, made.number);
@@ -341,7 +267,7 @@ export async function liveEnsureSalesforce(cases: GeneratedCase[]): Promise<{
       else closed += 1;
     } catch (error) {
       failed += 1;
-      errors.push(error instanceof Error ? error.message : String(error));
+      errors.push(error instanceof SalesforceError ? error.message : "Salesforce Case create did not finish.");
     }
   }
 
@@ -392,7 +318,7 @@ export async function liveSalesforceCounts(): Promise<{ total: number; open: num
   let closed = 0;
   let total = 0;
   for (const row of existing.values()) {
-    const live = await loadExistingCase(row.id);
+    const live = await loadExistingCase(row.id).catch(() => null);
     if (!live) continue;
     total += 1;
     if (isOpen(live.status)) open += 1;

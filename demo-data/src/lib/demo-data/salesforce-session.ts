@@ -1,23 +1,12 @@
 import { sql } from "../db";
 import { openSecret, sealSecret } from "../secret-box";
 import { requireVisitorId } from "../visitor";
-import {
-  normalizeSalesforceLoginHost,
-  SF_LOGIN_PRODUCTION,
-  type VisitorSalesforce,
-} from "./salesforce-soap";
+import type { VisitorSalesforce } from "./salesforce-oauth";
 
-export {
-  normalizeSalesforceLoginHost,
-  parseSalesforceInput,
-  SF_LOGIN_PRODUCTION,
-  SF_LOGIN_SANDBOX,
-  type VisitorSalesforce,
-} from "./salesforce-soap";
+export { parseSalesforceInput, type VisitorSalesforce } from "./salesforce-oauth";
 
 export type PublicSalesforceStatus = {
   configured: boolean;
-  username: string;
   loginHost: string;
 };
 
@@ -29,34 +18,21 @@ export type SalesforceCaseMapRow = {
 
 export async function loadVisitorSalesforceRow(): Promise<VisitorSalesforce | null> {
   const visitorId = requireVisitorId();
-  const rows = await sql<{
-    username: string;
-    password: string;
-    token: string;
-    login_host: string;
-  }>("select username, password, token, login_host from visitor_salesforce where visitor_id = $1", [
-    visitorId,
-  ]);
+  const rows = await sql<{ login_host: string; client_id: string; client_secret: string }>(
+    "select login_host, client_id, client_secret from visitor_salesforce_oauth where visitor_id = $1",
+    [visitorId],
+  );
   const row = rows[0];
   if (!row) return null;
-  let password: string;
-  let token: string;
   try {
-    password = await openSecret(row.password);
-    token = row.token ? await openSecret(row.token) : "";
+    return {
+      loginHost: row.login_host,
+      clientId: await openSecret(row.client_id),
+      clientSecret: await openSecret(row.client_secret),
+    };
   } catch {
     return null;
   }
-  const creds: VisitorSalesforce = {
-    username: row.username,
-    password,
-    token,
-    loginHost: normalizeSalesforceLoginHost(row.login_host) || SF_LOGIN_PRODUCTION,
-  };
-  if (!row.password.startsWith("v1:") || (row.token && !row.token.startsWith("v1:"))) {
-    await saveVisitorSalesforce(creds);
-  }
-  return creds;
 }
 
 export async function loadSalesforceForLive(): Promise<VisitorSalesforce | null> {
@@ -65,36 +41,28 @@ export async function loadSalesforceForLive(): Promise<VisitorSalesforce | null>
 
 export async function saveVisitorSalesforce(creds: VisitorSalesforce): Promise<void> {
   const visitorId = requireVisitorId();
-  const password = await sealSecret(creds.password);
-  const token = creds.token ? await sealSecret(creds.token) : "";
+  const clientId = await sealSecret(creds.clientId);
+  const clientSecret = await sealSecret(creds.clientSecret);
   await sql(
-    `insert into visitor_salesforce (visitor_id, username, password, token, login_host, updated_at)
-     values ($1, $2, $3, $4, $5, now())
+    `insert into visitor_salesforce_oauth (visitor_id, login_host, client_id, client_secret, updated_at)
+     values ($1, $2, $3, $4, now())
      on conflict (visitor_id) do update set
-       username = excluded.username,
-       password = excluded.password,
-       token = excluded.token,
        login_host = excluded.login_host,
+       client_id = excluded.client_id,
+       client_secret = excluded.client_secret,
        updated_at = now()`,
-    [visitorId, creds.username, password, token, creds.loginHost],
+    [visitorId, creds.loginHost, clientId, clientSecret],
   );
 }
 
 export async function clearVisitorSalesforce(): Promise<void> {
   const visitorId = requireVisitorId();
   await sql("delete from visitor_salesforce_cases where visitor_id = $1", [visitorId]);
-  await sql("delete from visitor_salesforce where visitor_id = $1", [visitorId]);
+  await sql("delete from visitor_salesforce_oauth where visitor_id = $1", [visitorId]);
 }
 
 export function publicSalesforceStatus(creds: VisitorSalesforce | null): PublicSalesforceStatus {
-  if (!creds) {
-    return { configured: false, username: "", loginHost: SF_LOGIN_PRODUCTION };
-  }
-  return {
-    configured: true,
-    username: creds.username,
-    loginHost: creds.loginHost,
-  };
+  return { configured: creds != null, loginHost: creds?.loginHost ?? "" };
 }
 
 export async function loadSalesforceCaseMap(): Promise<Map<number, SalesforceCaseMapRow>> {

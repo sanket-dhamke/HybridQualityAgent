@@ -45,32 +45,18 @@ export async function POST(request: Request) {
   } catch {
     return jsonForVisitor(visitor, { error: "Send JSON credentials." }, { status: 400 });
   }
-  const parsed = parseSalesforceInput((body || {}) as Record<string, string>);
-  if (!parsed) {
-    return jsonForVisitor(
-      visitor,
-      {
-        error:
-          "Need a Salesforce username, password, and login host (login.salesforce.com, test.salesforce.com, or a pasted My Domain host).",
-      },
-      { status: 400 },
-    );
-  }
+  const parsed = parseSalesforceInput(body);
+  if ("error" in parsed) return jsonForVisitor(visitor, parsed, { status: 400 });
   const checked = await runWithVisitor(visitor.id, () =>
     runWithSalesforceCreds(parsed, async () => {
       const verify = await verifySalesforceLive();
       if (!verify.ok) {
-        return { error: verify.error || "Salesforce did not accept those credentials. Password not shown." };
+        return { error: verify.error || "Salesforce sign-in did not finish.", loginHost: parsed.loginHost };
       }
       await saveVisitorSalesforce(parsed);
-      return {
-        ...publicSalesforceStatus(parsed),
-        account: verify.account,
-      };
+      return publicSalesforceStatus(parsed);
     }),
   );
-  if ("error" in checked) {
-    return jsonForVisitor(visitor, checked, { status: 400 });
-  }
+  if ("error" in checked) return jsonForVisitor(visitor, checked, { status: 400 });
   return jsonForVisitor(visitor, checked);
 }

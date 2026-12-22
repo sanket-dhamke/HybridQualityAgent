@@ -42,12 +42,37 @@ Jira, or Connect Salesforce. There is no default password. Public anonymous chat
 stays dummy disk fixtures and never calls live Jira or Salesforce. After
 sign-in, paste Connect Jira and Connect Salesforce once in the empty per-visitor
 forms. The Connect chip then uses those sealed Postgres creds for that visitor.
-Username, password, API token, and security token never go in git, compiled UI
-defaults, or bound app secrets. Edit a card only to switch tokens. Jira site
-must be `https` on `atlassian.net`. Salesforce SOAP login needs username,
-password, optional security token, and a login host the visitor pastes
-(login.salesforce.com, test.salesforce.com, or a My Domain host). Reset
+API tokens, consumer keys, and consumer secrets never go in git, compiled UI
+defaults, or bound app secrets. Edit a card only to switch credentials. Jira site
+must be `https` on `atlassian.net`. Salesforce is described below. Reset
 only deletes labeled `meridian-demo` records for this visitor.
+
+## Connect Salesforce
+
+The app signs in with the OAuth 2.0 client credentials flow. It needs an External
+Client App in the org, not a username, password, or security token.
+
+1. Setup > App Manager > New External Client App. Set Distribution State to Local.
+2. Select Enable OAuth. The callback URL is required but unused:
+   `https://login.salesforce.com/services/oauth2/success`. Add only the scope
+   "Manage user data via APIs (api)".
+3. Select Enable Client Credentials Flow, then Create.
+4. On the Policies tab, select Enable Client Credentials Flow again and set Run As
+   to a user who can create, edit, and delete Cases.
+5. Paste the My Domain host, Consumer Key, and Consumer Secret in the form.
+
+The host must be a Salesforce My Domain host. A pasted Lightning or Setup address is
+changed to its My Domain host. Redirects are refused. Dummy Salesforce tickets stay
+until Connect succeeds.
+
+## Tests
+
+```bash
+npm test
+npm run build
+```
+
+`npm test` runs against a fake Salesforce server on localhost. It never calls Salesforce.
 
 ## Live vs fixture
 
